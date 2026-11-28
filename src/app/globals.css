@@ -87,7 +87,7 @@
   --color-village-danger: var(--village-danger);
   --color-village-star: var(--village-star);
 }
-:root, [data-village-theme="light"] {
+[data-village-theme="light"] {
   --village-base: #fff7ed;
   --village-card: #ffffff;
   --village-hover: #f5eadd;
@@ -102,7 +102,7 @@
   --village-danger: #a52340;
   --village-star: #92500b;
 }
-[data-village-theme="dark"] {
+:root, [data-village-theme="dark"] {
   --village-base: #142323;
   --village-card: #1c3030;
   --village-hover: #294141;
@@ -116,4 +116,11 @@
   --village-success: #a3e635;
   --village-danger: #f9a8d4;
   --village-star: #fdba74;
+}
+
+@layer base {
+  dialog button:focus-visible {
+    outline: 2px solid var(--village-focus);
+    outline-offset: 2px;
+  }
 }

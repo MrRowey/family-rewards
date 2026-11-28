@@ -11,16 +11,18 @@ interface ToastProps {
 
 export function Toast({ message, type = "success", onClose }: ToastProps) {
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 border border-slate-700 px-5 py-4 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-5">
+    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-village-card border border-village-border px-5 py-4 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-5">
       {type === "success" ? (
-        <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+        <CheckCircle2 className="w-5 h-5 text-village-success" />
       ) : (
-        <AlertCircle className="w-5 h-5 text-red-400" />
+        <AlertCircle className="w-5 h-5 text-village-danger" />
       )}
-      <span className="text-sm font-bold text-slate-100">{message}</span>
+      <span role={type === "error" ? "alert" : "status"} className="text-sm font-bold text-village-text">{message}</span>
       <button
         onClick={onClose}
-        className="ml-2 text-slate-400 hover:text-white p-1 rounded-lg"
+        type="button"
+        aria-label="Dismiss notification"
+        className="ml-2 text-village-muted hover:text-village-text p-1 rounded-lg min-h-12 min-w-12 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-village-focus"
       >
         <X className="w-4 h-4" />
       </button>

@@ -104,24 +104,24 @@ export default function PinPadModal({ onSuccess, onClose }: PinPadModalProps) {
   }, [handleDigit, handleDelete, handleSubmit, onClose]);
 
   return (
-    <dialog ref={dialogRef} aria-label="Parent Verification" onCancel={(event) => { event.preventDefault(); if (!submitting.current) onClose(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl select-none backdrop:bg-black/80 backdrop:backdrop-blur-md">
+    <dialog ref={dialogRef} aria-label="Parent Verification" onCancel={(event) => { event.preventDefault(); if (!submitting.current) onClose(); }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl border border-village-border bg-village-card p-6 text-village-text shadow-2xl select-none backdrop:bg-black/80 backdrop:backdrop-blur-md">
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-2">
-            <Lock className="w-5 h-5 text-indigo-400" />
+            <Lock className="w-5 h-5 text-village-primary" />
             <h2 className="font-bold text-lg">Parent Verification</h2>
           </div>
           <button
             onClick={onClose}
             disabled={loading}
             aria-label="Close parent verification"
-            className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800 transition min-h-12 min-w-12 flex items-center justify-center"
+            className="p-2 text-village-muted hover:text-village-text rounded-xl bg-village-hover transition min-h-12 min-w-12 flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold p-3 rounded-xl text-center mb-4">
+          <div role="alert" className="bg-village-danger/10 border border-village-danger/20 text-village-danger text-xs font-bold p-3 rounded-xl text-center mb-4">
             {error}
           </div>
         )}
@@ -130,8 +130,8 @@ export default function PinPadModal({ onSuccess, onClose }: PinPadModalProps) {
           {Array.from({ length: pinLength === undefined ? 0 : pinLength ?? Math.max(pin.length, 4) }).map((_, i) => (
             <div
               key={i}
-              className={`w-4 h-4 rounded-full border border-slate-700 ${
-                i < pin.length ? "bg-indigo-500 border-indigo-400" : "bg-slate-800"
+              className={`w-4 h-4 rounded-full border border-village-border ${
+                i < pin.length ? "bg-village-primary border-village-primary" : "bg-village-hover"
               }`}
             />
           ))}
@@ -143,7 +143,7 @@ export default function PinPadModal({ onSuccess, onClose }: PinPadModalProps) {
               key={digit}
               onClick={() => handleDigit(digit)}
               disabled={loading || pinLength === undefined}
-              className="h-16 bg-slate-800 hover:bg-slate-700 text-white font-bold text-2xl rounded-2xl transition active:scale-95 flex items-center justify-center"
+              className="h-16 bg-village-hover hover:bg-village-card text-village-text font-bold text-2xl rounded-2xl transition active:scale-95 flex items-center justify-center"
             >
               {digit}
             </button>
@@ -152,21 +152,21 @@ export default function PinPadModal({ onSuccess, onClose }: PinPadModalProps) {
             onClick={handleDelete}
             disabled={loading}
             aria-label="Delete last digit"
-            className="h-16 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xl rounded-2xl transition active:scale-95 flex items-center justify-center"
+            className="h-16 bg-village-hover hover:bg-village-card text-village-text font-bold text-xl rounded-2xl transition active:scale-95 flex items-center justify-center"
           >
             <Delete className="w-6 h-6" />
           </button>
           <button
             onClick={() => handleDigit("0")}
             disabled={loading || pinLength === undefined}
-            className="h-16 bg-slate-800 hover:bg-slate-700 text-white font-bold text-2xl rounded-2xl transition active:scale-95 flex items-center justify-center"
+            className="h-16 bg-village-hover hover:bg-village-card text-village-text font-bold text-2xl rounded-2xl transition active:scale-95 flex items-center justify-center"
           >
             0
           </button>
           <button
             onClick={handleSubmit}
             disabled={loading || !canSubmit}
-            className="h-16 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-base rounded-2xl transition active:scale-95 disabled:opacity-50 flex items-center justify-center"
+            className="h-16 bg-village-primary hover:bg-village-primary-hover text-village-on-primary font-bold text-base rounded-2xl transition active:scale-95 disabled:opacity-50 flex items-center justify-center"
           >
             OK
           </button>

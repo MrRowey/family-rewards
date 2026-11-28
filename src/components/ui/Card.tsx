@@ -14,8 +14,8 @@ export function Card({ interactive = false, className, children, ...props }: Car
     <div
       className={twMerge(
         clsx(
-          "bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl transition",
-          interactive && "cursor-pointer hover:bg-slate-850 hover:border-slate-700 active:scale-95 transform hover:-translate-y-0.5",
+          "bg-village-card text-village-text border border-village-border rounded-3xl p-6 shadow-xl transition",
+          interactive && "cursor-pointer hover:bg-village-hover hover:border-village-border active:scale-95 transform hover:-translate-y-0.5",
           className
         )
       )}
