@@ -69,3 +69,51 @@
   font-size: max(1rem, 1em);
   line-height: 1.5;
 }
+
+/* Cosy Family semantic palette. Opt-in until screen migration is complete.
+   Keep legacy Tailwind tokens unchanged during the transition. */
+@theme inline {
+  --color-village-base: var(--village-base);
+  --color-village-card: var(--village-card);
+  --color-village-hover: var(--village-hover);
+  --color-village-border: var(--village-border);
+  --color-village-text: var(--village-text);
+  --color-village-muted: var(--village-muted);
+  --color-village-primary: var(--village-primary);
+  --color-village-primary-hover: var(--village-primary-hover);
+  --color-village-on-primary: var(--village-on-primary);
+  --color-village-focus: var(--village-focus);
+  --color-village-success: var(--village-success);
+  --color-village-danger: var(--village-danger);
+  --color-village-star: var(--village-star);
+}
+:root, [data-village-theme="light"] {
+  --village-base: #fff7ed;
+  --village-card: #ffffff;
+  --village-hover: #f5eadd;
+  --village-border: #a89b8e;
+  --village-text: #1c3030;
+  --village-muted: #526363;
+  --village-primary: #08766d;
+  --village-primary-hover: #065e57;
+  --village-on-primary: #ffffff;
+  --village-focus: #08766d;
+  --village-success: #28651d;
+  --village-danger: #a52340;
+  --village-star: #92500b;
+}
+[data-village-theme="dark"] {
+  --village-base: #142323;
+  --village-card: #1c3030;
+  --village-hover: #294141;
+  --village-border: #657d7d;
+  --village-text: #fff7ed;
+  --village-muted: #b8ceca;
+  --village-primary: #76e0cf;
+  --village-primary-hover: #a2eee1;
+  --village-on-primary: #142323;
+  --village-focus: #76e0cf;
+  --village-success: #a3e635;
+  --village-danger: #f9a8d4;
+  --village-star: #fdba74;
+}
