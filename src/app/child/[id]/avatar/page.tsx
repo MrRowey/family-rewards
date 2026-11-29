@@ -134,7 +134,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
         </div>
         <h2 className="text-lg font-black">{selected.name}</h2>
         {previewPart && <div className="w-full rounded-2xl border border-village-border bg-village-card text-village-text p-4 flex flex-col items-center gap-3">
-          <h2 role="status" className="text-lg font-black">Preview: {label(previewPart.variant)}</h2>
+          <h2 className="text-lg font-black"><output>Preview: {label(previewPart.variant)}</output></h2>
           <p className="text-sm text-slate-300 text-center">See how this {label(previewPart.component.replace(/Variant$/, ""))} looks on your avatar before buying.</p>
           <p className="text-amber-300 font-bold">🔒 {AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)} · You have {coins}</p>
           {coins >= AVATAR_VARIANT_PRICE && <p className="text-sm">After buying: {coins - AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, coins - AVATAR_VARIANT_PRICE)}</p>}
