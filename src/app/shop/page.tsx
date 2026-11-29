@@ -126,6 +126,7 @@ export default function RewardShop() {
         if (kioskConfig.soundEffects) sounds.playFanfare();
         if (!kioskConfig.reducedMotion) confetti({
           disableForReducedMotion: true,
+          disableForReducedMotion: true,
           particleCount: 90,
           spread: 80,
           origin: { y: 0.6 },

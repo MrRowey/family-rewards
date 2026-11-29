@@ -22,7 +22,7 @@ const units: Record<Rule, string> = { TOTAL_TASKS: "chores", STARS_EARNED: "Star
 export default function AchievementsPage({ params }: { params: Promise<{ childId: string }> }) {
   const { childId } = use(params);
   const router = useRouter();
-  useKioskSettings(true);
+  const { config } = useKioskSettings(true);
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<"ALL" | Rule>("ALL");
   const [error, setError] = useState("");
@@ -38,10 +38,10 @@ export default function AchievementsPage({ params }: { params: Promise<{ childId
 
   const visible = useMemo(() => (data?.achievements || []).filter(item => tab === "ALL" || item.ruleType === tab), [data, tab]);
   const unlocked = data?.achievements.filter(item => item.unlocked).length ?? 0;
-  return <main className="village-kiosk min-h-screen bg-village-base px-4 py-6 text-village-text sm:px-8">
+  return <main data-reduced-motion={config.reducedMotion} data-large-kiosk-text={config.largeKioskText} className="village-kiosk min-h-screen bg-village-base px-4 py-6 text-village-text sm:px-8">
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-center gap-4">
-        <button type="button" onClick={() => router.push(`/kid/${encodeURIComponent(childId)}/profile`)} aria-label="Back to dashboard" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-village-hover"><ArrowLeft/></button>
+        <button type="button" onClick={() => router.push(`/kid/${encodeURIComponent(childId)}/profile`)} aria-label="Back to profile" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-village-hover"><ArrowLeft/></button>
         <div className="flex-1"><h1 className="text-3xl font-black sm:text-4xl">🏆 My Achievements</h1><p className="text-village-text">Collect badges and earn themed rewards!</p></div>
         <div className="rounded-2xl border border-village-star bg-village-card px-5 py-3 font-black text-village-star">🪙 {data?.avatarCoins ?? "—"} {avatarCurrencyName(data?.avatarTheme, data?.avatarCoins ?? 0)}</div>
       </header>

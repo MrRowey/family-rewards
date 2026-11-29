@@ -22,8 +22,7 @@
     background-color: var(--village-base);
     color: var(--village-text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    user-select: none;
-    -webkit-user-select: none;
+
   }
 }
 
@@ -72,8 +71,7 @@
   line-height: 1.5;
 }
 
-/* Cosy Family semantic palette. Opt-in until screen migration is complete.
-   Keep legacy Tailwind tokens unchanged during the transition. */
+/* Cosy Family semantic palette. Legacy aliases retained for compatibility. */
 @theme inline {
   --color-village-base: var(--village-base);
   --color-village-card: var(--village-card);

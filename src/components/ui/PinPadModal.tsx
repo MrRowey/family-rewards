@@ -121,7 +121,7 @@ export default function PinPadModal({ onSuccess, onClose }: PinPadModalProps) {
         </div>
 
         {error && (
-          <div role="alert" className="bg-village-danger/10 border border-village-danger/20 text-village-danger text-xs font-bold p-3 rounded-xl text-center mb-4">
+          <div role="alert" className="bg-village-card border border-village-danger text-village-danger text-xs font-bold p-3 rounded-xl text-center mb-4">
             {error}
           </div>
         )}

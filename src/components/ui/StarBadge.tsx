@@ -23,7 +23,7 @@ export function StarBadge({ stars, size = "md" }: StarBadgeProps) {
 
   return (
     <span
-      className={`inline-flex items-center font-black text-village-star bg-village-star/10 border border-village-star/20 rounded-2xl ${sizeClasses[size]}`}
+      className={`inline-flex items-center font-black text-village-star bg-village-card border border-village-star rounded-2xl ${sizeClasses[size]}`}
     >
       <Star className={`${iconSizes[size]} fill-village-star`} />
       {stars}

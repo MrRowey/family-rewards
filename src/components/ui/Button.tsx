@@ -23,8 +23,8 @@ export function Button({
   const variants = {
     primary: "bg-village-primary hover:bg-village-primary-hover text-village-on-primary shadow-lg",
     secondary: "bg-village-hover hover:bg-village-card text-village-text border border-village-border",
-    danger: "bg-village-danger/10 hover:bg-village-danger/20 text-village-danger border border-village-danger/20",
-    success: "bg-village-success/10 hover:bg-village-success/20 text-village-success border border-village-success/20",
+    danger: "bg-village-card hover:bg-village-hover text-village-danger border border-village-danger",
+    success: "bg-village-card hover:bg-village-hover text-village-success border border-village-success",
     ghost: "text-village-muted hover:text-village-text hover:bg-village-hover/50",
   };
 
