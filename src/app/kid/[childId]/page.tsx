@@ -259,7 +259,7 @@ export default function KidKioskPage({ params }: { params: Promise<{ childId: st
               return (
                 <div
                   key={task.id}
-                  className={`flex flex-col justify-between rounded-2xl border border-village-border bg-village-card shadow-lg ${isJunior ? "p-6 border-village-star" : isTeen ? "p-3 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-3" : "p-5 border-village-focus"}`}
+                  className={`flex flex-col justify-between rounded-2xl border bg-village-card shadow-lg ${isJunior ? "p-6 border-village-star" : isTeen ? "border-village-border p-3 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-3" : "p-5 border-village-focus"}`}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className={`flex min-w-0 gap-4 ${isJunior ? "flex-col items-start" : "items-center"}`}>
@@ -295,6 +295,7 @@ export default function KidKioskPage({ params }: { params: Promise<{ childId: st
                           <button
                             key={sub.id}
                             type="button"
+                            aria-pressed={isChecked}
                             onClick={() => toggleSubstep(sub.id)}
                             className={`w-full min-h-14 flex items-center justify-between p-3 rounded-xl border text-left text-sm font-semibold transition ${
                               isChecked

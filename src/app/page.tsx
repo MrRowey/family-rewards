@@ -117,7 +117,7 @@ export default function HomePage() {
   return (
     <main data-large-kiosk-text={kioskConfig.largeKioskText} data-reduced-motion={kioskConfig.reducedMotion} className="village-kiosk min-h-screen relative overflow-hidden bg-village-base text-village-text p-6 sm:p-10 select-none touch-manipulation flex flex-col justify-between">
       {/* Ambient background glows */}
-      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-village-primary blur-[140px] rounded-full" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-village-primary/10 blur-[140px] rounded-full" />
       <div className="pointer-events-none absolute -bottom-40 right-10 w-[500px] h-[300px] bg-village-star/10 blur-[130px] rounded-full" />
 
       {/* Top Bar */}
@@ -250,7 +250,7 @@ export default function HomePage() {
       <footer className="relative z-10 flex justify-between items-center text-xs text-village-muted font-semibold px-2 py-4">
         <span>Little Heroes Village</span>
         <span className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-village-card animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-village-success animate-pulse" />
           Kiosk Online
         </span>
       </footer>
