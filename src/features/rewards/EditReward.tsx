@@ -66,7 +66,7 @@ export function EditReward({ reward, refresh }: { reward: RewardItem; refresh: (
     }
   }
 
-  const inputClass = "min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3";
+  const inputClass = "min-h-11 rounded-lg border border-village-border bg-village-base px-3";
   return (
     <CreateDialog label="Edit reward" showPlus={false}>
       <form key={JSON.stringify([reward.title, reward.description, reward.category, reward.icon, reward.starCost, reward.monthlyStock, reward.currentStock, reward.imageURL, reward.isArchived])} onSubmit={update} className="space-y-3 text-sm">
@@ -84,16 +84,16 @@ export function EditReward({ reward, refresh }: { reward: RewardItem; refresh: (
             <input required type="number" name={name} min={min} max={1000000} defaultValue={value} className={inputClass + " w-full"} />
           </label>)}
         </div>
-        <p className="text-xs text-slate-400">Available stock excludes units already reserved by pending claims. Monthly stock is the restock setting.</p>
+        <p className="text-xs text-village-muted">Available stock excludes units already reserved by pending claims. Monthly stock is the restock setting.</p>
         <RewardPhotoPicker currentImage={reward.imageURL} disabled={busy} />
         {reward.imageURL && <label className="flex items-center gap-2"><input type="checkbox" name="removePhoto" /> Remove current photo</label>}
         </fieldset>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-slate-100 px-4 font-semibold text-slate-900">{busy ? "Saving..." : "Save changes"}</button>
+          <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-village-primary px-4 font-semibold text-village-on-primary">{busy ? "Saving..." : "Save changes"}</button>
           <button type="submit" data-archive="true" formNoValidate disabled={busy}
-            className="min-h-11 rounded-lg border border-slate-700 px-4">{reward.isArchived ? "Restore reward" : "Archive reward"}</button>
+            className="min-h-11 rounded-lg border border-village-border px-4">{reward.isArchived ? "Restore reward" : "Archive reward"}</button>
         </div>
-        <output className="block text-sm text-slate-300">{message}</output>
+        <output className="block text-sm text-village-text">{message}</output>
       </form>
     </CreateDialog>
   );

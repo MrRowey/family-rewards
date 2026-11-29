@@ -66,106 +66,106 @@ export function ShopManagementSections({ activeMenu, householdChildren, rewards,
               <form onSubmit={(event) => handleCreateReward(event, false)} className="space-y-4">
 
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-8" className="block text-xs font-bold text-slate-400 mb-1">Prize Title</label>
+                  <label htmlFor="a11y-parent-page-tsx-8" className="block text-xs font-bold text-village-muted mb-1">Prize Title</label>
                   <input id="a11y-parent-page-tsx-8"
                     type="text"
                     value={shopTitle}
                     onChange={(e) => setShopTitle(e.target.value)}
                     required
                     placeholder="e.g. 30 Mins iPad Time"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-9" className="block text-xs font-bold text-slate-400 mb-1">Description (Optional)</label>
+                  <label htmlFor="a11y-parent-page-tsx-9" className="block text-xs font-bold text-village-muted mb-1">Description (Optional)</label>
                   <input id="a11y-parent-page-tsx-9"
                     type="text"
                     value={shopDesc}
                     onChange={(e) => setShopDesc(e.target.value)}
                     placeholder="Details about when and how to redeem"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-10" className="block text-xs font-bold text-slate-400 mb-1">Icon</label>
+                    <label htmlFor="a11y-parent-page-tsx-10" className="block text-xs font-bold text-village-muted mb-1">Icon</label>
                     <input id="a11y-parent-page-tsx-10"
                       type="text"
                       value={shopIcon}
                       onChange={(e) => setShopIcon(e.target.value)}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center text-xl"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center text-xl"
                     />
                   </div>
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-11" className="block text-xs font-bold text-slate-400 mb-1">Cost ⭐</label>
+                    <label htmlFor="a11y-parent-page-tsx-11" className="block text-xs font-bold text-village-muted mb-1">Cost ⭐</label>
                     <input id="a11y-parent-page-tsx-11"
                       type="number"
                       value={shopCost}
                       onChange={(e) => setShopCost(Number(e.target.value))}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center font-bold text-amber-300"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center font-bold text-village-star"
                     />
                   </div>
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-12" className="block text-xs font-bold text-slate-400 mb-1">Stock</label>
+                    <label htmlFor="a11y-parent-page-tsx-12" className="block text-xs font-bold text-village-muted mb-1">Stock</label>
                     <input id="a11y-parent-page-tsx-12"
                       type="number"
                       value={shopStock}
                       onChange={(e) => setShopStock(Number(e.target.value))}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center"
                     />
                   </div>
                 </div>
 
-                <label className="block space-y-1 text-sm text-slate-300">
+                <label className="block space-y-1 text-sm text-village-text">
                   <span>Category (optional)</span>
-                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-slate-700 bg-slate-950 p-2" />
+                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-village-border bg-village-base p-2" />
                 </label>
                 <RewardPhotoPicker disabled={rewardSaving} />
-                <output className="block text-sm text-amber-200">{rewardSaveMessage}</output>
+                <output className="block text-sm text-village-star">{rewardSaveMessage}</output>
                 <button
                   type="submit"
                   disabled={rewardSaving}
-                  className="w-full bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 font-black py-3 rounded-2xl text-xs text-slate-950 shadow-lg shadow-amber-500/20 transition min-h-[46px]"
+                  className="w-full bg-village-primary hover:bg-village-primary-hover font-black py-3 rounded-2xl text-xs text-village-on-primary shadow-lg shadow-amber-500/20 transition min-h-[46px]"
                 >
                   {rewardSaving ? "Saving..." : "Save Prize to Shop"}
                 </button>
               </form>
               </CreateDialog>
               <label className="ml-4 inline-flex items-center gap-2 text-sm">Star cost
-                <select className="min-h-11 rounded-lg bg-slate-900 px-3" value={String(costDescending)} onChange={(event) => setCostDescending(event.target.value === "true")}>
+                <select className="min-h-11 rounded-lg bg-village-card px-3" value={String(costDescending)} onChange={(event) => setCostDescending(event.target.value === "true")}>
                   <option value="false">Lowest first</option>
                   <option value="true">Highest first</option>
                 </select>
               </label>
 
               <div className="lg:col-span-2 space-y-4">
-                <h3 className="font-black text-lg text-white">Shop Inventory ({shopPrizes.length})</h3>
+                <h3 className="font-black text-lg text-village-text">Shop Inventory ({shopPrizes.length})</h3>
                 {inventoryLoadFailed && <p role="alert">Could not load prizes. Select Refresh Data to retry.</p>}
                 {!inventoryLoadFailed && shopPrizes.length === 0 && (
-                  <p className="rounded-2xl border border-dashed border-white/15 p-6 text-sm text-slate-300">Save your first prize to start stocking the shop.</p>
+                  <p className="rounded-2xl border border-dashed border-village-border p-6 text-sm text-village-text">Save your first prize to start stocking the shop.</p>
                 )}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {groupByCategory(shopPrizes).map(([category, entries]) => (
                 <div className="contents" key={category}>
-                  <h4 className="col-span-full text-sm font-semibold text-slate-300">{category}</h4>
+                  <h4 className="col-span-full text-sm font-semibold text-village-text">{category}</h4>
                   {entries.map((rw) => {
                     return (
-                      <div key={rw.id} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 p-5 rounded-3xl space-y-2 shadow-lg">
+                      <div key={rw.id} className="bg-village-card backdrop-blur-xl border border-village-border p-5 rounded-3xl space-y-2 shadow-lg">
                         <div className="flex justify-between items-start">
                           {rw.imageURL ? (
                           <Image src={rw.imageURL} alt="" width={96} height={72} unoptimized className="h-[72px] w-24 rounded-lg object-cover" />
                         ) : <span className="text-4xl">{rw.icon}</span>}
-                          <span className="text-xs font-black bg-amber-500/10 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full">
+                          <span className="text-xs font-black bg-village-card text-village-star border border-village-star px-3 py-1 rounded-full">
                             ⭐ {rw.starCost}
                           </span>
                         </div>
-                        <h4 className="wrap-break-word font-black text-base text-white">{rw.title}</h4>
-                      {rw.isArchived && <p className="text-sm text-slate-400">Archived</p>}
+                        <h4 className="wrap-break-word font-black text-base text-village-text">{rw.title}</h4>
+                      {rw.isArchived && <p className="text-sm text-village-muted">Archived</p>}
                       <EditReward reward={rw} refresh={refresh} />
-                        {rw.description && <p className="wrap-break-word text-sm text-slate-300">{rw.description}</p>}
-                        <p className="text-xs text-slate-400">{rw.currentStock === 0 ? "Out of stock" : `${rw.currentStock} in stock`} · Monthly stock: {rw.monthlyStock}</p>
+                        {rw.description && <p className="wrap-break-word text-sm text-village-text">{rw.description}</p>}
+                        <p className="text-xs text-village-muted">{rw.currentStock === 0 ? "Out of stock" : `${rw.currentStock} in stock`} · Monthly stock: {rw.monthlyStock}</p>
 
                       </div>
                     );
@@ -182,86 +182,86 @@ export function ShopManagementSections({ activeMenu, householdChildren, rewards,
             <div className="space-y-5">
               <CreateDialog label="Add Group Goal">
               <form onSubmit={(event) => handleCreateReward(event, true)} className="space-y-4">
-                <p className="text-xs text-slate-400 leading-relaxed">
+                <p className="text-xs text-village-muted leading-relaxed">
                   Group goals allow siblings to combine their earned stars toward shared experiences (e.g. Water Park, Pizza Party).
                 </p>
 
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-13" className="block text-xs font-bold text-slate-400 mb-1">Goal Title</label>
+                  <label htmlFor="a11y-parent-page-tsx-13" className="block text-xs font-bold text-village-muted mb-1">Goal Title</label>
                   <input id="a11y-parent-page-tsx-13"
                     type="text"
                     value={shopTitle}
                     onChange={(e) => setShopTitle(e.target.value)}
                     required
                     placeholder="e.g. Family Movie Night"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-14" className="block text-xs font-bold text-slate-400 mb-1">Icon</label>
+                    <label htmlFor="a11y-parent-page-tsx-14" className="block text-xs font-bold text-village-muted mb-1">Icon</label>
                     <input id="a11y-parent-page-tsx-14"
                       type="text"
                       value={shopIcon}
                       onChange={(e) => setShopIcon(e.target.value)}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center text-xl"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center text-xl"
                     />
                   </div>
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-15" className="block text-xs font-bold text-slate-400 mb-1">Total Stars ⭐</label>
+                    <label htmlFor="a11y-parent-page-tsx-15" className="block text-xs font-bold text-village-muted mb-1">Total Stars ⭐</label>
                     <input id="a11y-parent-page-tsx-15"
                       type="number"
                       value={shopCost}
                       onChange={(e) => setShopCost(Number(e.target.value))}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center font-bold text-amber-300"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center font-bold text-village-star"
                     />
                   </div>
                 </div>
 
-                <label className="block space-y-1 text-sm text-slate-300">
+                <label className="block space-y-1 text-sm text-village-text">
                   <span>Category (optional)</span>
-                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-slate-700 bg-slate-950 p-2" />
+                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-village-border bg-village-base p-2" />
                 </label>
                 <RewardPhotoPicker disabled={rewardSaving} />
-                <output className="block text-sm text-amber-200">{rewardSaveMessage}</output>
+                <output className="block text-sm text-village-star">{rewardSaveMessage}</output>
 
                 <button
                   type="submit"
                   disabled={rewardSaving}
-                  className="w-full bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 font-black py-3 rounded-2xl text-xs text-white shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
+                  className="w-full bg-village-primary hover:bg-village-primary-hover font-black py-3 rounded-2xl text-xs text-village-on-primary shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
                 >
                   Create Group Goal
                 </button>
               </form>
               </CreateDialog>
               <label className="ml-4 inline-flex items-center gap-2 text-sm">Star cost
-                <select className="min-h-11 rounded-lg bg-slate-900 px-3" value={String(costDescending)} onChange={(event) => setCostDescending(event.target.value === "true")}>
+                <select className="min-h-11 rounded-lg bg-village-card px-3" value={String(costDescending)} onChange={(event) => setCostDescending(event.target.value === "true")}>
                   <option value="false">Lowest first</option>
                   <option value="true">Highest first</option>
                 </select>
               </label>
 
               <div className="lg:col-span-2 space-y-4">
-                <h3 className="font-black text-lg text-white">Family Group Goals ({rewards.filter((r) => r.isGroup).length})</h3>
+                <h3 className="font-black text-lg text-village-text">Family Group Goals ({rewards.filter((r) => r.isGroup).length})</h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {groupByCategory(orderedRewards.filter((reward) => reward.isGroup)).map(([category, entries]) => (
                 <div className="contents" key={category}>
-                  <h4 className="col-span-full text-sm font-semibold text-slate-300">{category}</h4>
+                  <h4 className="col-span-full text-sm font-semibold text-village-text">{category}</h4>
                   {entries.map((rw) => (
-                    <div key={rw.id} className="bg-slate-900/80 backdrop-blur-xl border border-indigo-500/30 p-5 rounded-3xl space-y-2 shadow-lg">
+                    <div key={rw.id} className="bg-village-card backdrop-blur-xl border border-village-focus p-5 rounded-3xl space-y-2 shadow-lg">
                       <div className="flex justify-between items-start">
                         {rw.imageURL ? (
                           <Image src={rw.imageURL} alt="" width={96} height={72} unoptimized className="h-[72px] w-24 rounded-lg object-cover" />
                         ) : <span className="text-4xl">{rw.icon}</span>}
-                        <span className="text-xs font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-full">
+                        <span className="text-xs font-black bg-village-card text-village-primary border border-village-focus px-3 py-1 rounded-full">
                           Target: {rw.starCost} ⭐
                         </span>
                       </div>
-                      <h4 className="font-black text-base text-white">{rw.title}</h4>
-                      {rw.isArchived && <p className="text-sm text-slate-400">Archived</p>}
+                      <h4 className="font-black text-base text-village-text">{rw.title}</h4>
+                      {rw.isArchived && <p className="text-sm text-village-muted">Archived</p>}
                       <EditReward reward={rw} refresh={refresh} />
-                      <p className="text-xs text-slate-400">Cooperative sibling target</p>
+                      <p className="text-xs text-village-muted">Cooperative sibling target</p>
                     </div>
                   ))}
                 </div>
@@ -281,15 +281,15 @@ export function ShopManagementSections({ activeMenu, householdChildren, rewards,
           {activeMenu === "shop_refunds" && (
             <section className="space-y-4">
               <h3 className="text-lg font-semibold">Pending refund requests</h3>
-              <output className="block text-sm text-slate-300">{refundMessage}</output>
+              <output className="block text-sm text-village-text">{refundMessage}</output>
               {refundRequests.length === 0 && (
-                <p className="rounded-xl border border-slate-800 p-5 text-slate-300">No refund requests to review.</p>
+                <p className="rounded-xl border border-village-border p-5 text-village-text">No refund requests to review.</p>
               )}
               {refundRequests.map((request) => (
-                <article key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+                <article key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-village-border bg-village-card p-4">
                   <div>
                     <h4 className="font-semibold">{request.reward?.title}</h4>
-                    <p className="text-sm text-slate-300">{request.child?.name} · {request.starCostAtClaim ?? request.reward?.starCost} stars</p>
+                    <p className="text-sm text-village-text">{request.child?.name} · {request.starCostAtClaim ?? request.reward?.starCost} stars</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-sm">
@@ -298,19 +298,19 @@ export function ShopManagementSections({ activeMenu, householdChildren, rewards,
                       Return to stock
                     </label>
                     <button type="button" disabled={refundPending} onClick={() => reviewRefund(request.id, "APPROVE")}
-                      className="min-h-11 rounded-lg bg-emerald-100 px-4 font-semibold text-emerald-950 disabled:opacity-50">Approve</button>
+                      className="min-h-11 rounded-lg bg-village-card px-4 font-semibold text-village-success disabled:opacity-50">Approve</button>
                     <button type="button" disabled={refundPending} onClick={() => reviewRefund(request.id, "DECLINE")}
-                      className="min-h-11 rounded-lg border border-slate-700 px-4 font-semibold disabled:opacity-50">Decline</button>
+                      className="min-h-11 rounded-lg border border-village-border px-4 font-semibold disabled:opacity-50">Decline</button>
                   </div>
                 </article>
               ))}
-              <details className="rounded-xl border border-slate-800 p-4">
+              <details className="rounded-xl border border-village-border p-4">
                 <summary className="cursor-pointer font-semibold">Refund history ({refundHistory.length})</summary>
-                {refundHistory.length === 0 && <p className="mt-2 text-sm text-slate-300">No completed refund decisions.</p>}
-                <ul className="mt-2 divide-y divide-slate-800 text-sm">
+                {refundHistory.length === 0 && <p className="mt-2 text-sm text-village-text">No completed refund decisions.</p>}
+                <ul className="mt-2 divide-y divide-village-border text-sm">
                   {refundHistory.map((item) => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3">
                     <span>{item.reward?.title} · {item.child?.name}</span>
-                    <span className="text-slate-300">{item.status === "REFUNDED" ? "Refunded" : "Declined"}</span>
+                    <span className="text-village-text">{item.status === "REFUNDED" ? "Refunded" : "Declined"}</span>
                   </li>)}
                 </ul>
               </details>

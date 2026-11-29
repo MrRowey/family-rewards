@@ -38,11 +38,11 @@ export function RewardPhotoPicker({ currentImage, disabled = false }: { currentI
     };
   }, []);
 
-  return <section className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/50 p-4">
-    <label htmlFor={id} className="flex items-center gap-2 font-semibold text-slate-100"><ImagePlus size={20}/>{currentImage ? "Replace reward photo" : "Add reward photo (optional)"}</label>
-    {(preview || currentImage) && <Image src={preview || currentImage || ""} alt={preview ? "Selected reward photo preview" : "Current reward photo"} width={240} height={160} unoptimized className="h-40 w-full rounded-lg bg-slate-900 object-contain" />}
+  return <section className="space-y-3 rounded-xl border border-village-border bg-village-base p-4">
+    <label htmlFor={id} className="flex items-center gap-2 font-semibold text-village-text"><ImagePlus size={20}/>{currentImage ? "Replace reward photo" : "Add reward photo (optional)"}</label>
+    {(preview || currentImage) && <Image src={preview || currentImage || ""} alt={preview ? "Selected reward photo preview" : "Current reward photo"} width={240} height={160} unoptimized className="h-40 w-full rounded-lg bg-village-card object-contain" />}
     <input ref={input} id={id} name="photo" type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled}
-      aria-describedby={id + "-help"} className="block w-full text-sm text-slate-200 file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:font-semibold file:text-slate-900"
+      aria-describedby={id + "-help"} className="block w-full text-sm text-village-text file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-village-primary file:px-3 file:font-semibold file:text-village-on-primary"
       onChange={event => {
         const field = event.currentTarget;
         const file = field.files?.[0];
@@ -53,9 +53,9 @@ export function RewardPhotoPicker({ currentImage, disabled = false }: { currentI
         if (problem) { setError(problem); field.setCustomValidity(problem); return; }
         url.current = URL.createObjectURL(file); setPreview(url.current); setFilename(file.name);
       }} />
-    <p id={id + "-help"} className="text-xs text-slate-400">PNG, JPEG or WebP, up to 2 MB. Stored locally on your server.</p>
-    {filename && <p className="break-all text-sm text-slate-300">{filename}</p>}
-    {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-    {(filename || error) && <button type="button" disabled={disabled} onClick={clear} className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm">Clear selection</button>}
+    <p id={id + "-help"} className="text-xs text-village-muted">PNG, JPEG or WebP, up to 2 MB. Stored locally on your server.</p>
+    {filename && <p className="break-all text-sm text-village-text">{filename}</p>}
+    {error && <p role="alert" className="text-sm text-village-danger">{error}</p>}
+    {(filename || error) && <button type="button" disabled={disabled} onClick={clear} className="min-h-11 rounded-lg border border-village-border px-3 text-sm">Clear selection</button>}
   </section>;
 }

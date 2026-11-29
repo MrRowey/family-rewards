@@ -70,19 +70,19 @@ export function ChildRefundRequests({ childId }: { childId: string }) {
   }
 
   return (
-    <details className="rounded-2xl border border-slate-800 p-4">
+    <details className="rounded-2xl border border-village-border p-4">
       <summary className="cursor-pointer font-bold">Redeemed prizes</summary>
-      <output className="mt-2 block text-sm text-slate-300">{refreshFailed ? "Could not refresh redeemed prizes. Trying again…" : message || (!items && "Loading redeemed prizes…")}</output>
-      {items?.length === 0 && <p className="text-sm text-slate-300">No redeemed prizes yet.</p>}
+      <output className="mt-2 block text-sm text-village-text">{refreshFailed ? "Could not refresh redeemed prizes. Trying again…" : message || (!items && "Loading redeemed prizes…")}</output>
+      {items?.length === 0 && <p className="text-sm text-village-text">No redeemed prizes yet.</p>}
       <ul className="mt-2 space-y-2">
         {items?.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900 p-3">
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-village-card p-3">
             <span>{item.reward.title}</span>
             {item.status === "REFUNDED" ? <span>Refunded</span>
               : item.refundState === "PENDING" ? <span>Waiting for parent</span>
               : item.refundState === "DECLINED" ? <span>Refund declined</span>
               : <button type="button" disabled={pending !== null} onClick={() => requestRefund(item.id)}
-                  className="min-h-11 rounded-lg border border-slate-700 px-3 text-sm">Request refund</button>}
+                  className="min-h-11 rounded-lg border border-village-border px-3 text-sm">Request refund</button>}
           </li>
         ))}
       </ul>

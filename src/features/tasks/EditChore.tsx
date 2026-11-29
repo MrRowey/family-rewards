@@ -11,13 +11,13 @@ export function EditChore({ task, onUpdated }: { task: TaskItem; onUpdated: () =
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(task);
   const [steps, setSteps] = useState("");
-  const fieldClass = "block w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white";
+  const fieldClass = "block w-full rounded-lg border border-village-border bg-village-base p-3 text-village-text";
   return <>
-    <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-4 text-sm font-semibold" onClick={() => {
+    <button type="button" className="min-h-11 rounded-lg bg-village-hover px-4 text-sm font-semibold" onClick={() => {
       setDraft(task); setSteps(task.subSteps?.map(step => step.title).join("\n") ?? ""); setError(""); dialog.current?.showModal();
     }}>Edit Chore</button>
     <dialog ref={dialog} aria-labelledby={titleId} onCancel={event => { if (inFlight.current) event.preventDefault(); }}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[min(32rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-5 text-slate-100 backdrop:bg-black/65">
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[min(32rem,calc(100%-2rem))] overflow-y-auto rounded-xl border border-village-border bg-village-card p-5 text-village-text backdrop:bg-black/65">
       <h3 id={titleId} className="mb-4 text-lg font-bold">Edit Chore</h3>
       <form className="space-y-4" onSubmit={async event => {
         event.preventDefault();
@@ -38,12 +38,12 @@ export function EditChore({ task, onUpdated }: { task: TaskItem; onUpdated: () =
           <label className="block">Star award<input className={fieldClass} type="number" required min={1} max={100000} step={1} value={draft.starValue} onChange={e => setDraft({...draft, starValue: Number(e.target.value)})}/></label>
           <label className="block">Category<input className={fieldClass} maxLength={60} value={draft.category ?? ""} onChange={e => setDraft({...draft, category: e.target.value})}/></label>
           <label className="block">Sub-steps (one per line)<textarea className={fieldClass} rows={5} value={steps} onChange={e => setSteps(e.target.value)}/></label>
-          <p className="text-sm text-slate-300">Existing schedules and earned stars are retained. Resolve pending approvals before changing the star award.</p>
+          <p className="text-sm text-village-text">Existing schedules and earned stars are retained. Resolve pending approvals before changing the star award.</p>
         </fieldset>
-        <output className="block text-sm text-rose-300">{error}</output>
+        <output className="block text-sm text-village-danger">{error}</output>
         <div className="flex gap-3">
-          <button type="button" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-slate-800" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-indigo-600">{saving ? "Saving..." : "Save Changes"}</button>
+          <button type="button" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-village-hover" onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="submit" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-village-primary">{saving ? "Saving..." : "Save Changes"}</button>
         </div>
       </form>
     </dialog>

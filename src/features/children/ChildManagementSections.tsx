@@ -60,38 +60,38 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
               <CreateDialog label="Add Child">
               <form onSubmit={handleCreateChild} className="space-y-4">
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-16" className="block text-xs font-bold text-slate-400 mb-1">Name</label>
+                  <label htmlFor="a11y-parent-page-tsx-16" className="block text-xs font-bold text-village-muted mb-1">Name</label>
                   <input id="a11y-parent-page-tsx-16"
                     type="text"
                     value={childName}
                     onChange={(e) => setChildName(e.target.value)}
                     required
                     placeholder="Full name"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-17" className="block text-xs font-bold text-slate-400 mb-1">Avatar Emoji</label>
+                  <label htmlFor="a11y-parent-page-tsx-17" className="block text-xs font-bold text-village-muted mb-1">Avatar Emoji</label>
                   <input id="a11y-parent-page-tsx-17"
                     type="text"
                     value={childAvatar}
                     onChange={(e) => setChildAvatar(e.target.value)}
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center text-xl"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center text-xl"
                   />
                 </div>
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-18" className="block text-xs font-bold text-slate-400 mb-1">Date of Birth</label>
+                  <label htmlFor="a11y-parent-page-tsx-18" className="block text-xs font-bold text-village-muted mb-1">Date of Birth</label>
                   <input id="a11y-parent-page-tsx-18"
                     type="date"
                     value={childDob}
                     onChange={(e) => setChildDob(e.target.value)}
                     required
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 font-black py-3 rounded-2xl text-xs text-white shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
+                  className="w-full bg-village-primary hover:bg-village-primary-hover font-black py-3 rounded-2xl text-xs text-village-on-primary shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
                 >
                   Save Child Profile
                 </button>
@@ -99,26 +99,26 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
               </CreateDialog>
 
               <div className="lg:col-span-2 space-y-4">
-                {themeError && <p role="alert" className="text-amber-300">{themeError}</p>}
-                <output className="block text-sm text-slate-300">{modeMessage}</output>
-                <h3 className="font-black text-lg text-white">Registered Profiles ({householdChildren.length})</h3>
-                <output className="block text-sm text-slate-300">{modeMessage}</output>
+                {themeError && <p role="alert" className="text-village-star">{themeError}</p>}
+                <output className="block text-sm text-village-text">{modeMessage}</output>
+                <h3 className="font-black text-lg text-village-text">Registered Profiles ({householdChildren.length})</h3>
+                <output className="block text-sm text-village-text">{modeMessage}</output>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {householdChildren.map((child) => (
-                    <div key={child.id} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 p-6 rounded-3xl flex flex-col gap-4 shadow-xl">
+                    <div key={child.id} className="bg-village-card backdrop-blur-xl border border-village-border p-6 rounded-3xl flex flex-col gap-4 shadow-xl">
                       <div className="flex items-center gap-4">
                         {child.avatarConfig ? (
                           <AvatarDisplay theme={child.avatarTheme} config={child.avatarConfig} seed={child.id} fallbackEmoji={child.avatar} size={48} />
                         ) : <span className="text-4xl">{child.avatar}</span>}
                         <div>
-                          <h4 className="font-black text-base text-white">{child.name}</h4>
-                          <p className="text-xs text-amber-300 font-black mt-0.5">⭐ {child.stars} Stars</p>
+                          <h4 className="font-black text-base text-village-text">{child.name}</h4>
+                          <p className="text-xs text-village-star font-black mt-0.5">⭐ {child.stars} Stars</p>
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
-                        {child.avatarConfig && <button type="button" onClick={() => void changeTheme(child.id, child.avatarTheme)} className="min-h-11 rounded-lg border border-indigo-500 px-3 text-sm">Change theme</button>}
-                        <label className="text-sm text-slate-300">Kids Mode layout
-                          <select aria-label={`Kids Mode layout for ${child.name}`} value={modeOverrides[child.id] ?? child.kioskMode ?? "AUTO"} disabled={modeSaving === child.id} onChange={(e) => void saveKioskMode(child.id, e.target.value)} className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 p-3 text-white">
+                        {child.avatarConfig && <button type="button" onClick={() => void changeTheme(child.id, child.avatarTheme)} className="min-h-11 rounded-lg border border-village-focus px-3 text-sm">Change theme</button>}
+                        <label className="text-sm text-village-text">Kids Mode layout
+                          <select aria-label={`Kids Mode layout for ${child.name}`} value={modeOverrides[child.id] ?? child.kioskMode ?? "AUTO"} disabled={modeSaving === child.id} onChange={(e) => void saveKioskMode(child.id, e.target.value)} className="mt-2 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text">
                             <option value="AUTO">Automatic (based on age)</option>
                             <option value="JUNIOR">Junior — big buttons</option>
                             <option value="EXPLORER">Explorer — progress and rewards</option>
@@ -126,7 +126,7 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
                           </select>
                         </label>
                       <button type="button" onClick={() => { setAdjustChildId(child.id); setAdjustAmount("1"); setAdjustReason(""); setAdjusting(true); }}
-                        className="min-h-11 rounded-lg border border-slate-700 px-3 text-sm">
+                        className="min-h-11 rounded-lg border border-village-border px-3 text-sm">
                         Adjust stars
                       </button>
                       </div>
@@ -139,15 +139,15 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
 
           {/* 10. BALANCE ADJUSTMENT */}
           {activeMenu === "user_children" && adjusting && selectedChild && (
-            <div className="max-w-xl bg-slate-900/80 backdrop-blur-xl border border-white/10 p-8 rounded-3xl space-y-6 shadow-2xl">
+            <div className="max-w-xl bg-village-card backdrop-blur-xl border border-village-border p-8 rounded-3xl space-y-6 shadow-2xl">
               <div>
-                <h3 className="font-black text-xl text-white">Adjust stars for {selectedChild?.name}</h3>
-                <p className="text-xs text-slate-400 mt-1">Directly grant or deduct stars with an audit trail</p>
+                <h3 className="font-black text-xl text-village-text">Adjust stars for {selectedChild?.name}</h3>
+                <p className="text-xs text-village-muted mt-1">Directly grant or deduct stars with an audit trail</p>
               </div>
 
               <form onSubmit={handleAdjustStars} className="space-y-4 text-xs">
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-20" className="block text-slate-400 font-bold mb-1">
+                  <label htmlFor="a11y-parent-page-tsx-20" className="block text-village-muted font-bold mb-1">
                     Stars to add or remove
                   </label>
                   <input id="a11y-parent-page-tsx-20"
@@ -163,36 +163,36 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
                     }}
                     required
                     placeholder="-2 or 5"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3.5 rounded-2xl text-white font-bold"
+                    className="w-full bg-village-base border border-village-border p-3.5 rounded-2xl text-village-text font-bold"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-21" className="block text-slate-400 font-bold mb-1">Audit Reason (Required)</label>
+                  <label htmlFor="a11y-parent-page-tsx-21" className="block text-village-muted font-bold mb-1">Audit Reason (Required)</label>
                   <input id="a11y-parent-page-tsx-21"
                     type="text"
                     value={adjustReason}
                     onChange={(e) => setAdjustReason(e.target.value)}
                     required
                     placeholder="e.g. Bonus for helping grandma, or star correction"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3.5 rounded-2xl text-white"
+                    className="w-full bg-village-base border border-village-border p-3.5 rounded-2xl text-village-text"
                   />
                 </div>
 
                 {selectedChild && (
-                  <dl className="grid grid-cols-2 gap-4 rounded-lg border border-slate-700 bg-slate-950 p-4 text-sm">
-                    <div><dt className="text-slate-400">Current balance</dt><dd className="mt-1 font-semibold">{selectedChild.stars} stars</dd></div>
-                    <div><dt className="text-slate-400">After adjustment</dt><dd className="mt-1 font-semibold">{Number.isSafeInteger(adjustment) ? Math.max(0, selectedChild.stars + adjustment) : "—"} stars</dd></div>
+                  <dl className="grid grid-cols-2 gap-4 rounded-lg border border-village-border bg-village-base p-4 text-sm">
+                    <div><dt className="text-village-muted">Current balance</dt><dd className="mt-1 font-semibold">{selectedChild.stars} stars</dd></div>
+                    <div><dt className="text-village-muted">After adjustment</dt><dd className="mt-1 font-semibold">{Number.isSafeInteger(adjustment) ? Math.max(0, selectedChild.stars + adjustment) : "—"} stars</dd></div>
                   </dl>
                 )}
                 <button
                   type="submit"
                   disabled={!selectedChild || !Number.isSafeInteger(adjustment) || adjustment === 0 || !adjustReason.trim()}
-                  className="w-full py-4 disabled:opacity-50 bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 font-black rounded-2xl text-slate-950 shadow-lg shadow-amber-500/20 transition min-h-[48px]"
+                  className="w-full py-4 disabled:opacity-50 bg-village-primary hover:bg-village-primary-hover font-black rounded-2xl text-village-on-primary shadow-lg shadow-amber-500/20 transition min-h-[48px]"
                 >
                   Apply Star Adjustment
                 </button>
-                <button type="button" onClick={() => setAdjusting(false)} className="min-h-11 rounded-lg border border-slate-700 px-4">Close</button>
+                <button type="button" onClick={() => setAdjusting(false)} className="min-h-11 rounded-lg border border-village-border px-4">Close</button>
               </form>
             </div>
           )}

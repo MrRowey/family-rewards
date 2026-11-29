@@ -55,27 +55,27 @@ export function ChoreScheduler({ profiles, tasks, assignments, childId, setChild
       void save(() => addAssignment(taskId, weekday, date));
     }
     return (
-      <section key={date ?? label} className="min-w-0 space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-3"
+      <section key={date ?? label} className="min-w-0 space-y-2 rounded-xl border border-village-border bg-village-card p-3"
         onDragOver={(event) => { if (canAdd && event.dataTransfer.types.includes(dragType)) event.preventDefault(); }}
         onDrop={(event) => { event.preventDefault(); add(event.dataTransfer.getData(dragType)); }}>
         <header className="flex flex-wrap justify-between gap-1">
           <h4 className="font-semibold">{label}</h4>
-          <p className="text-sm text-amber-200">{stars} {stars === 1 ? "star" : "stars"}</p>
+          <p className="text-sm text-village-star">{stars} {stars === 1 ? "star" : "stars"}</p>
         </header>
         {entries.map((entry) => (
-          <div key={entry.id} className="space-y-1 rounded-lg bg-slate-800 p-2 text-sm">
+          <div key={entry.id} className="space-y-1 rounded-lg bg-village-hover p-2 text-sm">
             <p className="wrap-break-word">{entry.task.title}</p>
-            <p className="text-xs text-slate-300">{entry.task.starValue} stars{date && !isOneOff(entry) ? " · Repeating" : ""}</p>
+            <p className="text-xs text-village-text">{entry.task.starValue} stars{date && !isOneOff(entry) ? " · Repeating" : ""}</p>
             {(!date || (date >= todayKey && isOneOff(entry))) && (
               <button type="button" disabled={busy} aria-label={"Remove " + entry.task.title + " from " + label}
                 onClick={() => save(() => removeAssignment(entry.id))}
-                className="min-h-9 text-xs text-slate-300 underline">Remove</button>
+                className="min-h-9 text-xs text-village-text underline">Remove</button>
             )}
           </div>
         ))}
         <button type="button" disabled={!canAdd || !selected} onClick={() => add(selected)}
           aria-label={"Add selected chore to " + label}
-          className="min-h-11 w-full rounded-lg border border-slate-700 px-2 text-sm disabled:opacity-40">Add chore</button>
+          className="min-h-11 w-full rounded-lg border border-village-border px-2 text-sm disabled:opacity-40">Add chore</button>
       </section>
     );
   }
@@ -85,40 +85,40 @@ export function ChoreScheduler({ profiles, tasks, assignments, childId, setChild
       <div className="flex flex-wrap gap-4">
         <label className="grid gap-1 text-sm">Child
           <select value={childId} disabled={busy} onChange={(event) => { setChildId(event.target.value); setMessage(""); }}
-            className="min-h-11 rounded-lg bg-slate-900 px-3">
+            className="min-h-11 rounded-lg bg-village-card px-3">
             <option value="">Choose child</option>
             {profiles.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-sm">View
-          <select value={view} onChange={(event) => setView(event.target.value)} className="min-h-11 rounded-lg bg-slate-900 px-3">
+          <select value={view} onChange={(event) => setView(event.target.value)} className="min-h-11 rounded-lg bg-village-card px-3">
             <option value="week">Week</option><option value="month">Month</option>
           </select>
         </label>
         {view === "month" && <label className="grid gap-1 text-sm">Month
           <input type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }}
-            className="min-h-11 rounded-lg bg-slate-900 px-3" />
+            className="min-h-11 rounded-lg bg-village-card px-3" />
         </label>}
       </div>
-      <section className="space-y-3 rounded-xl border border-slate-800 p-4">
+      <section className="space-y-3 rounded-xl border border-village-border p-4">
         <h3 className="font-semibold">All Chores</h3>
-        <p className="text-sm text-slate-300">Drag a chore onto a day, or select it and use Add chore.</p>
+        <p className="text-sm text-village-text">Drag a chore onto a day, or select it and use Add chore.</p>
         <ul className="flex flex-wrap gap-2">
           {tasks.map((task) => <li key={task.id}>
             <button type="button" aria-pressed={selected === task.id} draggable={!busy}
               onDragStart={(event) => event.dataTransfer.setData(dragType, task.id)}
               onClick={() => setSelected(task.id)}
-              className={"min-h-11 rounded-lg border px-3 text-sm " + (selected === task.id ? "border-sky-400 bg-slate-800" : "border-slate-700 bg-slate-900")}>
-              {task.title} <span className="text-amber-200">· {task.starValue} {task.starValue === 1 ? "star" : "stars"}</span>
+              className={"min-h-11 rounded-lg border px-3 text-sm " + (selected === task.id ? "border-village-focus bg-village-hover" : "border-village-border bg-village-card")}>
+              {task.title} <span className="text-village-star">· {task.starValue} {task.starValue === 1 ? "star" : "stars"}</span>
             </button>
           </li>)}
         </ul>
-        {!tasks.length && <p className="text-sm text-slate-400">Add chores in Chore Library first.</p>}
+        {!tasks.length && <p className="text-sm text-village-muted">Add chores in Chore Library first.</p>}
       </section>
-      <output className="block text-sm text-amber-200">{message}</output>
+      <output className="block text-sm text-village-star">{message}</output>
       {!childId ? <p>Choose a child to plan their chores.</p> : view === "week" ? (
         <>
-          <p className="text-sm text-slate-300">Week edits repeat weekly. Use Month to add chores to a specific date.</p>
+          <p className="text-sm text-village-text">Week edits repeat weekly. Use Month to add chores to a specific date.</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             {weekdays.map((label, index) => {
               const day = (index + 1) % 7;
@@ -129,10 +129,10 @@ export function ChoreScheduler({ profiles, tasks, assignments, childId, setChild
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-300">Month edits apply to a specific date. Edit repeating chores in Week.</p>
+          <p className="text-sm text-village-text">Month edits apply to a specific date. Edit repeating chores in Week.</p>
           <div className="overflow-x-auto pb-2">
             <div className="grid min-w-[56rem] grid-cols-7 gap-2">
-              {weekdays.map((label) => <p className="text-sm text-slate-300" key={label}>{label}</p>)}
+              {weekdays.map((label) => <p className="text-sm text-village-text" key={label}>{label}</p>)}
               {Array.from({ length: (first.getUTCDay() + 6) % 7 }, (_, index) => <div key={index} aria-hidden="true" />)}
               {Array.from({ length }, (_, index) => {
                 const date = new Date(Date.UTC(year, monthNumber - 1, index + 1));

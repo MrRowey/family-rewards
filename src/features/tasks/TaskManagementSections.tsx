@@ -38,39 +38,39 @@ export function TaskManagementSections({ onTaskUpdated, activeMenu, tasks, taskS
               <CreateDialog label="Add Chore">
               <form onSubmit={handleCreateTask} className="space-y-4">
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-1" className="block text-xs font-bold text-slate-400 mb-1">Title</label>
+                  <label htmlFor="a11y-parent-page-tsx-1" className="block text-xs font-bold text-village-muted mb-1">Title</label>
                   <input id="a11y-parent-page-tsx-1"
                     type="text"
                     value={taskTitle}
                     onChange={(e) => setTaskTitle(e.target.value)}
                     required
                     placeholder="e.g. Put Away Laundry"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-white"
+                    className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-village-text"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-2" className="block text-xs font-bold text-slate-400 mb-1">Icon Emoji</label>
+                    <label htmlFor="a11y-parent-page-tsx-2" className="block text-xs font-bold text-village-muted mb-1">Icon Emoji</label>
                     <input id="a11y-parent-page-tsx-2"
                       type="text"
                       value={taskIcon}
                       onChange={(e) => setTaskIcon(e.target.value)}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center text-xl"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center text-xl"
                     />
                   </div>
                   <div>
-                    <label htmlFor="a11y-parent-page-tsx-3" className="block text-xs font-bold text-slate-400 mb-1">Star Award</label>
+                    <label htmlFor="a11y-parent-page-tsx-3" className="block text-xs font-bold text-village-muted mb-1">Star Award</label>
                     <input id="a11y-parent-page-tsx-3"
                       type="number"
                       value={taskStarValue}
                       onChange={(e) => setTaskStarValue(Number(e.target.value))}
-                      className="w-full bg-slate-950/80 border border-white/10 p-3 rounded-2xl text-xs text-center font-bold text-amber-300"
+                      className="w-full bg-village-base border border-village-border p-3 rounded-2xl text-xs text-center font-bold text-village-star"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2 pt-2">
-                  <label htmlFor="a11y-parent-page-tsx-4" className="block text-xs font-bold text-slate-400">Sub-Steps (Optional)</label>
+                  <label htmlFor="a11y-parent-page-tsx-4" className="block text-xs font-bold text-village-muted">Sub-Steps (Optional)</label>
                   {taskSubSteps.map((step, idx) => (
                     <div key={idx} className="flex gap-2">
                       <input
@@ -82,12 +82,12 @@ export function TaskManagementSections({ onTaskUpdated, activeMenu, tasks, taskS
                           setTaskSubSteps(updated);
                         }}
                         placeholder={`Step ${idx + 1}`}
-                        className="flex-1 bg-slate-950/80 border border-white/10 p-2.5 rounded-xl text-xs text-white"
+                        className="flex-1 bg-village-base border border-village-border p-2.5 rounded-xl text-xs text-village-text"
                       />
                       <button
                         type="button"
                         onClick={() => setTaskSubSteps(taskSubSteps.filter((_, i) => i !== idx))}
-                        className="p-2 text-rose-400"
+                        className="p-2 text-village-danger"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -96,7 +96,7 @@ export function TaskManagementSections({ onTaskUpdated, activeMenu, tasks, taskS
                   <button
                     type="button"
                     onClick={() => setTaskSubSteps([...taskSubSteps, ""])}
-                    className="text-xs font-extrabold text-indigo-400"
+                    className="text-xs font-extrabold text-village-primary"
                   >
                     + Add Step
                   </button>
@@ -104,36 +104,36 @@ export function TaskManagementSections({ onTaskUpdated, activeMenu, tasks, taskS
 
                 <button
                   type="submit"
-                  className="w-full bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 font-black py-3 rounded-2xl text-xs text-white shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
+                  className="w-full bg-village-primary hover:bg-village-primary-hover font-black py-3 rounded-2xl text-xs text-village-on-primary shadow-lg shadow-indigo-600/30 transition min-h-[46px]"
                 >
                   Save to Master Vault
                 </button>
-                <label className="block space-y-1 text-sm text-slate-300">
+                <label className="block space-y-1 text-sm text-village-text">
                   <span>Category (optional)</span>
-                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-slate-700 bg-slate-950 p-2" />
+                  <input name="category" maxLength={60} className="block w-full rounded-lg border border-village-border bg-village-base p-2" />
                 </label>
-                <output className="block text-sm text-amber-200">{taskSaveError}</output>
+                <output className="block text-sm text-village-star">{taskSaveError}</output>
               </form>
               </CreateDialog>
 
               <div className="lg:col-span-2 space-y-4">
-                <h3 className="font-black text-lg text-white">Master Chores ({tasks.length})</h3>
+                <h3 className="font-black text-lg text-village-text">Master Chores ({tasks.length})</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {groupByCategory(tasks).map(([category, entries]) => (
                 <div className="contents" key={category}>
-                  <h4 className="col-span-full text-sm font-semibold text-slate-300">{category}</h4>
+                  <h4 className="col-span-full text-sm font-semibold text-village-text">{category}</h4>
                   {entries.map((task) => (
-                    <div key={task.id} className="bg-slate-900/80 backdrop-blur-xl border border-white/10 p-5 rounded-3xl space-y-2 shadow-lg">
+                    <div key={task.id} className="bg-village-card backdrop-blur-xl border border-village-border p-5 rounded-3xl space-y-2 shadow-lg">
                       <div className="flex justify-between items-start">
                         <span className="text-4xl">{task.icon}</span>
-                        <span className="text-xs font-black bg-amber-500/10 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full">
+                        <span className="text-xs font-black bg-village-card text-village-star border border-village-star px-3 py-1 rounded-full">
                           +{task.starValue} Stars
                         </span>
                       </div>
-                      <h4 className="font-black text-base text-white">{task.title}</h4>
+                      <h4 className="font-black text-base text-village-text">{task.title}</h4>
                       <EditChore task={task} onUpdated={onTaskUpdated} />
                       {task.subSteps && task.subSteps.length > 0 && (
-                        <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-white/5">
+                        <div className="text-xs text-village-muted space-y-1 pt-2 border-t border-village-border">
                           {task.subSteps.map((st) => (
                             <p key={st.id}>• {st.title}</p>
                           ))}

@@ -22,15 +22,15 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
   return <div className="grid items-start gap-5 lg:grid-cols-2">
 {/* 11. PIN RESET */}
 
-            <div className="min-w-0 space-y-5 rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+            <div className="min-w-0 space-y-5 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
               <div>
-                <h3 className="text-lg font-semibold text-white">Security</h3>
-                <p className="text-xs text-slate-400 mt-1">Set a new 4–6 digit PIN for kiosk mode unlocking</p>
+                <h3 className="text-lg font-semibold text-village-text">Security</h3>
+                <p className="text-xs text-village-muted mt-1">Set a new 4–6 digit PIN for kiosk mode unlocking</p>
               </div>
 
               <form onSubmit={handleResetPin} className="space-y-4 text-xs">
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-22" className="block text-slate-400 font-bold mb-1">New PIN</label>
+                  <label htmlFor="a11y-parent-page-tsx-22" className="block text-village-muted font-bold mb-1">New PIN</label>
                   <input id="a11y-parent-page-tsx-22"
                     type="password"
                     maxLength={6}
@@ -38,12 +38,12 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
                     onChange={(e) => setNewPin(e.target.value)}
                     required
                     placeholder="****"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3.5 rounded-2xl text-white text-center text-xl tracking-widest"
+                    className="w-full bg-village-base border border-village-border p-3.5 rounded-2xl text-village-text text-center text-xl tracking-widest"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-23" className="block text-slate-400 font-bold mb-1">Confirm New PIN</label>
+                  <label htmlFor="a11y-parent-page-tsx-23" className="block text-village-muted font-bold mb-1">Confirm New PIN</label>
                   <input id="a11y-parent-page-tsx-23"
                     type="password"
                     maxLength={6}
@@ -51,13 +51,13 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
                     onChange={(e) => setConfirmPin(e.target.value)}
                     required
                     placeholder="****"
-                    className="w-full bg-slate-950/80 border border-white/10 p-3.5 rounded-2xl text-white text-center text-xl tracking-widest"
+                    className="w-full bg-village-base border border-village-border p-3.5 rounded-2xl text-village-text text-center text-xl tracking-widest"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="min-h-11 rounded-lg bg-slate-100 px-4 font-semibold text-slate-900"
+                  className="min-h-11 rounded-lg bg-village-primary px-4 font-semibold text-village-on-primary"
                 >
                   Change parent PIN
                 </button>
@@ -66,35 +66,35 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
 
           {/* 12. KIOSK DISPLAY SETTINGS */}
 
-            <div className="min-w-0 space-y-5 rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+            <div className="min-w-0 space-y-5 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
               <div>
-                <h3 className="text-lg font-semibold text-white">Kiosk Display</h3>
-                <p className="text-xs text-slate-400 mt-1">Configure audio and idle timeout behaviors</p>
+                <h3 className="text-lg font-semibold text-village-text">Kiosk Display</h3>
+                <p className="text-xs text-village-muted mt-1">Configure audio and idle timeout behaviors</p>
               </div>
 
               <form onSubmit={handleSaveKioskConfig} className="space-y-5 text-xs">
                 <div>
-                  <label htmlFor="a11y-parent-page-tsx-24" className="block text-slate-400 font-bold mb-1">Idle Auto-Lock Timeout (Seconds)</label>
+                  <label htmlFor="a11y-parent-page-tsx-24" className="block text-village-muted font-bold mb-1">Idle Auto-Lock Timeout (Seconds)</label>
                   <input id="a11y-parent-page-tsx-24"
                     type="number"
                     value={kioskConfig.idleTimeoutSec}
                     onChange={(e) => setKioskConfig({ ...kioskConfig, idleTimeoutSec: Number(e.target.value) })}
-                    className="w-full bg-slate-950/80 border border-white/10 p-3.5 rounded-2xl text-white font-bold"
+                    className="w-full bg-village-base border border-village-border p-3.5 rounded-2xl text-village-text font-bold"
                   />
-                  <p className="text-[11px] text-slate-500 mt-1">Seconds of touch inactivity before returning to the home screen.</p>
+                  <p className="text-[11px] text-village-muted mt-1">Seconds of touch inactivity before returning to the home screen.</p>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-slate-950/80 border border-white/5 rounded-2xl">
+                <div className="flex items-center justify-between p-4 bg-village-base border border-village-border rounded-2xl">
                   <div>
-                    <h4 className="font-bold text-white text-sm">Audio Sound Effects</h4>
-                    <p className="text-[11px] text-slate-400">Play arcade chimes on chore completions and prize redemptions.</p>
+                    <h4 className="font-bold text-village-text text-sm">Audio Sound Effects</h4>
+                    <p className="text-[11px] text-village-muted">Play arcade chimes on chore completions and prize redemptions.</p>
                   </div>
                   <input
                     type="checkbox"
                     aria-label="Audio sound effects"
                     checked={kioskConfig.soundEffects}
                     onChange={(e) => setKioskConfig({ ...kioskConfig, soundEffects: e.target.checked })}
-                    className="w-5 h-5 accent-indigo-600 rounded"
+                    className="w-5 h-5 accent-village-primary rounded"
                   />
                 </div>
 
@@ -113,8 +113,8 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
                   <input type="checkbox" checked={kioskConfig.largeKioskText}
                     onChange={(event) => setKioskConfig({ ...kioskConfig, largeKioskText: event.target.checked })} />
                 </label>
-                <output className="block text-sm text-slate-300">{kioskSaveMessage}</output>
-                <button type="submit" className="min-h-11 rounded-lg bg-slate-100 px-4 font-semibold text-slate-900">
+                <output className="block text-sm text-village-text">{kioskSaveMessage}</output>
+                <button type="submit" className="min-h-11 rounded-lg bg-village-primary px-4 font-semibold text-village-on-primary">
                   Save Display Settings
                 </button>
               </form>
@@ -161,24 +161,24 @@ function ProgressionSettings() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Save failed"); }
     finally { setBusy(false); }
   }
-  return <section className="min-w-0 space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
-    <h3 className="text-lg font-semibold text-white">Avatar Progression</h3>
-    <p className="text-xs text-slate-400">Every approved Star earns a random amount of XP between these multipliers. Level rewards are only paid once. Changes are prospective.</p>
+  return <section className="min-w-0 space-y-4 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
+    <h3 className="text-lg font-semibold text-village-text">Avatar Progression</h3>
+    <p className="text-xs text-village-muted">Every approved Star earns a random amount of XP between these multipliers. Level rewards are only paid once. Changes are prospective.</p>
     <form onSubmit={save} className="space-y-4 text-sm">
-      <label className="block text-slate-300">Minimum XP per Star
-        <input className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-white" type="number" min="1" max="100" required value={xpMinMultiplier} onChange={e => setMin(Number(e.target.value))} />
+      <label className="block text-village-text">Minimum XP per Star
+        <input className="mt-1 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text" type="number" min="1" max="100" required value={xpMinMultiplier} onChange={e => setMin(Number(e.target.value))} />
       </label>
-      <label className="block text-slate-300">Maximum XP per Star
-        <input className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-white" type="number" min={xpMinMultiplier} max="100" required value={xpMaxMultiplier} onChange={e => setMax(Number(e.target.value))} />
+      <label className="block text-village-text">Maximum XP per Star
+        <input className="mt-1 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text" type="number" min={xpMinMultiplier} max="100" required value={xpMaxMultiplier} onChange={e => setMax(Number(e.target.value))} />
       </label>
-      <label className="block text-slate-300">Avatar Coins per new level
-        <input className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-white" type="number" min="0" max="1000" required value={coinsPerLevel} onChange={e => setCoins(Number(e.target.value))} />
+      <label className="block text-village-text">Avatar Coins per new level
+        <input className="mt-1 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text" type="number" min="0" max="1000" required value={coinsPerLevel} onChange={e => setCoins(Number(e.target.value))} />
       </label>
-      <label className="block text-slate-300">Bonus Coins at every tenth level
-        <input className="mt-1 w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-white" type="number" min="0" max="5000" required value={milestoneBonusCoins} onChange={e => setMilestoneBonus(Number(e.target.value))} />
+      <label className="block text-village-text">Bonus Coins at every tenth level
+        <input className="mt-1 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text" type="number" min="0" max="5000" required value={milestoneBonusCoins} onChange={e => setMilestoneBonus(Number(e.target.value))} />
       </label>
-      <output aria-live="polite" className="block text-slate-300">{message}</output>
-      <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-indigo-600 px-5 font-semibold text-white disabled:opacity-50">{busy ? "Saving..." : "Save Progression Settings"}</button>
+      <output aria-live="polite" className="block text-village-text">{message}</output>
+      <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-village-primary px-5 font-semibold text-village-on-primary disabled:opacity-50">{busy ? "Saving..." : "Save Progression Settings"}</button>
     </form>
   </section>;
 }

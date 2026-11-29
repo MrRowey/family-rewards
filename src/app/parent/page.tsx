@@ -349,19 +349,19 @@ export default function ParentDashboard() {
   const totalPending = pendingTasks.length + pendingRedemptions.length;
 
   return (
-    <div className="flex h-dvh bg-slate-950 text-slate-100 font-sans">
+    <div className="flex flex-col sm:flex-row h-dvh bg-village-base text-village-text font-sans">
       {/* SIDEBAR NAVIGATION */}
       <ParentSidebar activeMenu={activeMenu} setActiveMenu={setActiveMenu} collapsedCategories={collapsedCategories} toggleCategory={toggleCategory} totalPending={totalPending} pendingRefunds={redemptionsHistory.filter((item) => item.refundState === "PENDING").length} loadPortalData={loadPortalData} handleLogout={handleLogout} />
 
       {/* MAIN VIEWPORT */}
-      <div className="flex-1 flex flex-col overflow-hidden relative z-10">
-        <header className="min-h-16 border-b border-slate-800 bg-slate-900 px-4 sm:px-8 flex items-center justify-between">
-          <h2 className="font-semibold text-xl text-white capitalize tracking-tight">
-            {({ task_approvals: "Approvals", task_vault: "Chore Library", task_scheduler: "Chore Scheduler", shop_visibility: "Shop Planner", admin_settings: "Settings" } as Partial<Record<NavigationMenu, string>>)[activeMenu] ?? activeMenu.replace(/_/g, " ")}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative z-10">
+        <header className="min-h-16 border-b border-village-border bg-village-card px-4 sm:px-8 flex items-center justify-between">
+          <h2 className="font-semibold text-xl text-village-text capitalize tracking-tight">
+            {({ task_approvals: "Approvals", task_vault: "Chore Library", task_scheduler: "Chore Scheduler", shop_items: "Shop Items", shop_group: "Group Goals", shop_refunds: "Shop Refunds", user_children: "Child Profiles", admin_analytics: "Family Stats", admin_audit: "Audit Log", shop_visibility: "Shop Planner", admin_settings: "Settings" } as Partial<Record<NavigationMenu, string>>)[activeMenu] ?? activeMenu.replace(/_/g, " ")}
           </h2>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+        <main className="flex-1 overflow-auto p-4 sm:p-8 space-y-6">
           {activeMenu === "task_approvals" && <ApprovalSections activeMenu={activeMenu} busy={approvalBusy} message={approvalMessage} pendingTasks={pendingTasks} pendingRedemptions={pendingRedemptions} handleTaskApproval={handleTaskApproval} handleShopApproval={handleShopApproval} />}
           <TaskManagementSections onTaskUpdated={async () => { await loadPortalData(); }} activeMenu={activeMenu} tasks={tasks} taskSaveError={taskSaveError} householdChildren={children} assignments={assignments} taskTitle={taskTitle} setTaskTitle={setTaskTitle} taskIcon={taskIcon} setTaskIcon={setTaskIcon} taskStarValue={taskStarValue} setTaskStarValue={setTaskStarValue} taskSubSteps={taskSubSteps} setTaskSubSteps={setTaskSubSteps} schedChildId={schedChildId} setSchedChildId={setSchedChildId} handleCreateTask={handleCreateTask} handleScheduleTask={handleScheduleTask} handleDeleteAssignment={handleDeleteAssignment} />
           <ShopManagementSections activeMenu={activeMenu} householdChildren={children} rewards={rewards} inventoryLoadFailed={inventoryLoadFailed} refresh={loadPortalData} assignments={assignments} redemptionsHistory={redemptionsHistory} shopTitle={shopTitle} setShopTitle={setShopTitle} shopDesc={shopDesc} setShopDesc={setShopDesc} shopIcon={shopIcon} setShopIcon={setShopIcon} shopCost={shopCost} setShopCost={setShopCost} shopStock={shopStock} setShopStock={setShopStock} handleCreateReward={handleCreateReward} rewardSaving={rewardSaving} rewardSaveMessage={rewardSaveMessage} handleRefund={handleRefund} />

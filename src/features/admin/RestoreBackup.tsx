@@ -46,9 +46,9 @@ export function RestoreBackup({ onRestore }: { onRestore: () => Promise<void> })
   }
 
   return (
-    <section className="min-w-0 space-y-4 rounded-xl border border-slate-800 p-5">
+    <section className="min-w-0 space-y-4 rounded-xl border border-village-border p-5">
       <h4 className="font-semibold">Restore family data</h4>
-      <p className="text-sm text-slate-300">Restore replaces family records. Keep a separate copy of uploaded photos. Your current parent PIN and kiosk settings stay in place.</p>
+      <p className="text-sm text-village-text">Restore replaces family records. Keep a separate copy of uploaded photos. Your current parent PIN and kiosk settings stay in place.</p>
       <label className="grid gap-2 text-sm">
         Backup file (.json)
         <input type="file" className="max-w-full text-sm" accept=".json,application/json" disabled={busy}
@@ -62,28 +62,28 @@ export function RestoreBackup({ onRestore }: { onRestore: () => Promise<void> })
           }} />
       </label>
       <button type="button" disabled={!file || busy} onClick={() => submit(false)}
-        className="min-h-11 rounded-lg border border-slate-700 px-4 text-sm disabled:opacity-50">Preview backup</button>
+        className="min-h-11 rounded-lg border border-village-border px-4 text-sm disabled:opacity-50">Preview backup</button>
       {summary && (
-        <div className="space-y-4 border-t border-slate-800 pt-4">
+        <div className="space-y-4 border-t border-village-border pt-4">
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             {Object.entries(summary).map(([key, count]) => (
-              <div key={key}><dt className="capitalize text-slate-400">{key.replace(/([A-Z])/g, " $1")}</dt><dd className="font-semibold">{count}</dd></div>
+              <div key={key}><dt className="capitalize text-village-muted">{key.replace(/([A-Z])/g, " $1")}</dt><dd className="font-semibold">{count}</dd></div>
             ))}
           </dl>
-          <a href="/api/admin/backup" download className="inline-block text-sm text-sky-300 underline">Download current backup</a>
+          <a href="/api/admin/backup" download className="inline-block text-sm text-village-primary underline">Download current backup</a>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={savedCurrent} onChange={(event) => setSavedCurrent(event.target.checked)} />
             I saved a copy of the current backup
           </label>
           <label className="grid gap-1 text-sm">Type {phrase} to confirm
             <input autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)}
-              className="min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-3" />
+              className="min-h-11 rounded-lg border border-village-border bg-village-card px-3" />
           </label>
           <button type="button" disabled={busy || !savedCurrent || confirmation !== phrase} onClick={() => submit(true)}
-            className="min-h-11 rounded-lg bg-rose-100 px-4 font-semibold text-rose-950 disabled:opacity-50">Replace family data</button>
+            className="min-h-11 rounded-lg bg-village-card px-4 font-semibold text-village-danger disabled:opacity-50">Replace family data</button>
         </div>
       )}
-      <output className="block text-sm text-slate-300">{message}</output>
+      <output className="block text-sm text-village-text">{message}</output>
     </section>
   );
 }
