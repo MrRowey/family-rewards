@@ -8,3 +8,8 @@ Next: integrate preference provider, system change listener and accessible selec
 
 ## R3.3 shared primitives
 Button, Card, StarBadge, Toast and PinPadModal use semantic colours. Existing dark screens remain dark; explicit light containers are supported but not exposed globally. Native PIN dialog handlers are unchanged. Browser visual and keyboard acceptance remains required.
+
+## R3.5 accessibility baseline
+Source audit: solid text/status colours meet 4.5:1 against base/card/hover; previous border tokens fell below 3:1 on some surfaces. Strengthened border colours and added CSS-derived contrast regression tests. These tests do not establish WCAG compliance for translucent backgrounds, overrides or unmigrated screens. Added OS reduced-motion handling, keypad borders and narrow-screen toast wrapping.
+
+Manual acceptance (pending): test 360x640, 480x800, 800x1280 portrait and 1280x800 landscape CSS viewports, plus actual Neat Frame; verify no horizontal overflow, readable labels at 200% zoom, visible keyboard focus, Tab/Shift+Tab modal containment and focus restoration, numeric keypad/Enter/Escape, touch targets, long notification wrapping, large kiosk text, OS and kiosk reduced motion, logo and refresh shortcut. Repeat both themes after R4 integration. Preserve Junior/Explorer/Teen layouts and avatar palettes. Do not mark visual acceptance complete based on CI alone.
