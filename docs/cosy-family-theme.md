@@ -16,3 +16,6 @@ Manual acceptance (pending): test 360x640, 480x800, 800x1280 portrait and 1280x8
 
 ## R4.4 root integration
 Parent Settings > Appearance applies Light, Dark or System immediately to the current browser. The default remains Dark. A static head bootstrap resolves the stored preference before body rendering; the root provider listens for OS and cross-tab storage changes. No household data or avatar theme is modified. Restricted storage falls back to Dark on reload; current-session changes remain usable. Test refresh, browser restart, navigation, cross-tab changes, OS changes in System mode and explicit preference immunity. First-paint and visual acceptance require a real browser.
+
+## 26.12.0 acceptance sequencing
+Manual acceptance is consolidated in R7 after R1–R6 development. Automated CI remains mandatory at each stage. No manual gate is waived for release.

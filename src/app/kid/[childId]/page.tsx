@@ -132,7 +132,6 @@ export default function KidKioskPage({ params }: { params: Promise<{ childId: st
         if (kioskConfig.soundEffects) sounds.playSuccessChime();
         if (!kioskConfig.reducedMotion) confetti({
           disableForReducedMotion: true,
-          disableForReducedMotion: true,
           particleCount: 60,
           spread: 70,
           origin: { y: 0.7 },

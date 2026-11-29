@@ -45,3 +45,6 @@ docker compose up -d
 - Validate volume permissions for uploads under the non-root distroless container.
 
 Do not merge this draft PR until the build and deployment checks pass and known security gaps are resolved.
+
+## 26.12.0 acceptance sequencing
+Manual acceptance is consolidated in R7 after R1–R6 development. Automated CI remains mandatory at each stage. No manual gate is waived for release.
