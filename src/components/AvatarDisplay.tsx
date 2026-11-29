@@ -95,7 +95,7 @@ export default function AvatarDisplay({
     return (
       <div
         style={{ width: size, height: size, fontSize: size * 0.55 }}
-        className={`flex items-center justify-center rounded-2xl bg-slate-800 border border-white/10 select-none ${className}`}
+        className={`flex items-center justify-center rounded-2xl bg-village-hover border border-village-border select-none ${className}`}
       >
         {fallbackEmoji}
       </div>
