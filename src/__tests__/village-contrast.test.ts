@@ -19,6 +19,9 @@ function contrast(a: string, b: string): number {
 }
 
 describe("Cosy Family palette contrast", () => {
+  it("does not apply the dark fallback to an explicitly light root", () => {
+    expect(css).toContain(':root:not([data-village-theme="light"]), [data-village-theme="dark"] {');
+  });
   for (const mode of ["light", "dark"]) {
     it(`${mode}: text and control contrast on solid surfaces`, () => {
       const block = css.split(`[data-village-theme="${mode}"] {`)[1]?.split("}")[0] ?? "";

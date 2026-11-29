@@ -104,7 +104,7 @@
   --village-danger: #a52340;
   --village-star: #92500b;
 }
-:root, [data-village-theme="dark"] {
+:root:not([data-village-theme="light"]), [data-village-theme="dark"] {
   --village-base: #142323;
   --village-card: #1c3030;
   --village-hover: #294141;

@@ -25,11 +25,11 @@ export function VillageThemeProvider({ children }: { children: ReactNode }) {
       sync();
     };
     const local = (event: Event) => { current = (event as CustomEvent<VillageTheme>).detail; sync(); };
-    media?.addEventListener("change", sync);
+    media?.addEventListener?.("change", sync);
     window.addEventListener("storage", storage);
     window.addEventListener("village-theme-change", local);
     return () => {
-      media?.removeEventListener("change", sync);
+      media?.removeEventListener?.("change", sync);
       window.removeEventListener("storage", storage);
       window.removeEventListener("village-theme-change", local);
     };
