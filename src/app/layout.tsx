@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Family Rewards",
-  description: "Manage household chores, rewards, and star economy",
+  title: "Little Heroes Village",
+  description: "Little heroes, growing together. Manage household chores, rewards and Stars.",
 };
 
 export default function RootLayout({

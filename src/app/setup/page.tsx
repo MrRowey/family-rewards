@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shield, Lock, ArrowRight } from "lucide-react";
+import Image from "next/image";
+import { Lock, ArrowRight } from "lucide-react";
 
 export default function FirstTimeSetup() {
   const router = useRouter();
@@ -55,11 +56,11 @@ export default function FirstTimeSetup() {
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl border border-indigo-500/30">
-            <Shield className="w-8 h-8" />
+            <Image src="/branding/logo.svg" alt="" width={48} height={40} className="object-contain" />
           </div>
           <div>
-            <h1 className="text-2xl font-black">Initial Setup</h1>
-            <p className="text-xs text-slate-400">Set up parent PIN to secure configuration</p>
+            <h1 className="text-2xl font-black">Little Heroes Village</h1>
+            <p className="text-xs text-slate-400">Initial setup — create your parent PIN</p>
           </div>
         </div>
 

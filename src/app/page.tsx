@@ -4,7 +4,7 @@ import { useKioskSettings } from "@/hooks/useKioskSettings";
 import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Lock, Sparkles, Star, ChevronRight, User } from "lucide-react";
+import { Lock, Star, ChevronRight, User } from "lucide-react";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import PinPadModal from "@/components/ui/PinPadModal";
 import { Child } from "@/types";
@@ -108,7 +108,7 @@ export default function HomePage() {
           <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
         </div>
         <p className="font-extrabold tracking-wide text-slate-400 animate-pulse text-lg">
-          Loading Family Hub...
+          Loading Little Heroes Village...
         </p>
       </div>
     );
@@ -121,14 +121,14 @@ export default function HomePage() {
       <div className="pointer-events-none absolute -bottom-40 right-10 w-[500px] h-[300px] bg-amber-500/10 blur-[130px] rounded-full" />
 
       {/* Top Bar */}
-      <header className="relative z-10 flex justify-between items-center bg-slate-900/60 backdrop-blur-xl border border-white/10 p-5 sm:p-6 rounded-3xl shadow-2xl">
+      <header className="relative z-10 flex flex-wrap gap-3 justify-between items-center bg-slate-900/60 backdrop-blur-xl border border-white/10 p-5 sm:p-6 rounded-3xl shadow-2xl">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={handleHubIconTap} aria-label="Family Hub refresh shortcut: double tap to reload" title="Double tap to refresh kiosk" className="w-12 h-12 rounded-2xl bg-linear-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white touch-manipulation">
-            <Sparkles className="w-6 h-6 text-white" />
+          <button type="button" onClick={handleHubIconTap} aria-label="Village refresh shortcut: double tap to reload" title="Double tap to refresh kiosk" className="w-12 h-12 rounded-2xl bg-[#E2F3ED] flex items-center justify-center shadow-lg shadow-black/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white touch-manipulation">
+            <Image src="/branding/logo.svg" alt="" width={48} height={40} className="object-contain" />
           </button>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
-              Family Hub
+              Little Heroes Village
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 font-medium">
               Tap your profile to start earning stars
@@ -248,7 +248,7 @@ export default function HomePage() {
 
       {/* Footer / Status bar */}
       <footer className="relative z-10 flex justify-between items-center text-xs text-slate-500 font-semibold px-2 py-4">
-        <span>Family Rewards Kiosk v1.0</span>
+        <span>Little Heroes Village</span>
         <span className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           Kiosk Online
