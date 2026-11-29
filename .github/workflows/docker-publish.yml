@@ -1,30 +1,99 @@
-name: Build and Publish Docker Image
-
+name: Versioned Docker images
 on:
   push:
-    branches: ["main"]
-
+    branches: ["release/**"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish explicitly selected release tag to GHCR
+        type: boolean
+        default: false
+permissions:
+  contents: read
 jobs:
-  build-and-push:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      POSTGRES_PASSWORD: ci-disposable-password
+      JWT_SECRET: ci-disposable-secret-not-for-production-123456
+      APP_IMAGE: lhv-app:verify
+      MIGRATION_IMAGE: lhv-migrate:verify
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build native images
+        run: |
+          docker build --target runner -t "$APP_IMAGE" .
+          docker build --target migration -t "$MIGRATION_IMAGE" .
+          test "$(docker image inspect --format '{{.Architecture}}' "$APP_IMAGE")" = "${{ matrix.arch }}"
+          test "$(docker image inspect --format '{{.Architecture}}' "$MIGRATION_IMAGE")" = "${{ matrix.arch }}"
+      - name: Verify image-only installation and restart
+        run: |
+          docker compose -f compose.release.yml up -d --wait --wait-timeout 180
+          curl --fail --retry 10 --retry-all-errors http://localhost:3000/api/health
+          docker compose -f compose.release.yml restart app
+          curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
+      - name: Collect failure logs
+        if: failure()
+        run: docker compose -f compose.release.yml logs
+      - name: Clean disposable installation
+        if: always()
+        run: docker compose -f compose.release.yml down -v
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && startsWith(github.ref, 'refs/tags/')
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Log in to Github Container Registry
-        uses: docker/login-action@v4
+      - uses: actions/checkout@v7
+      - name: Validate release tag
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]{2}\.(0[1-9]|1[0-2])\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push image
+      - name: Publish versioned application
+        id: app
         uses: docker/build-push-action@v7
         with:
           context: .
+          target: runner
+          platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/mrrowey/family-rewards:latest
+          tags: ghcr.io/mrrowey/family-rewards:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Publish versioned migration
+        id: migration
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: migration
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/mrrowey/family-rewards-migrate:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Record image digests
+        env:
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          MIGRATION_DIGEST: ${{ steps.migration.outputs.digest }}
+        run: |
+          printf 'APP_IMAGE=ghcr.io/mrrowey/family-rewards@%s\nMIGRATION_IMAGE=ghcr.io/mrrowey/family-rewards-migrate@%s\n' "$APP_DIGEST" "$MIGRATION_DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -13,6 +13,11 @@ COPY scripts ./scripts/
 
 RUN npm ci
 
+FROM deps AS migration
+RUN chown -R node:node /app
+USER node
+CMD ["node", "scripts/migrate-safe.mjs"]
+
 # Step 2: Build application
 FROM base AS builder
 WORKDIR /app
