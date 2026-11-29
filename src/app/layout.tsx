@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { VILLAGE_THEME_BOOTSTRAP } from "@/lib/village-theme";
+import { VillageThemeProvider } from "@/components/VillageThemeProvider";
 
 export const metadata: Metadata = {
   title: "Little Heroes Village",
@@ -12,9 +14,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased bg-slate-950 text-slate-100 min-h-screen">
-        {children}
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: VILLAGE_THEME_BOOTSTRAP }} /></head>
+      <body className="antialiased bg-village-base text-village-text min-h-screen">
+        <VillageThemeProvider>{children}</VillageThemeProvider>
       </body>
     </html>
   );

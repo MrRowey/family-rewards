@@ -2,6 +2,8 @@
 
 import type React from "react";
 import { useEffect, useState } from "react";
+import { useVillageTheme } from "@/components/VillageThemeProvider";
+import type { VillageTheme } from "@/lib/village-theme";
 import type { NavigationMenu, KioskConfig } from "./types";
 
 interface AdminSettingsSectionsProps {
@@ -120,6 +122,7 @@ export function AdminSettingsSections({ activeMenu, newPin, setNewPin, confirmPi
               </form>
             </div>
 
+          <AppearanceSettings />
           <ProgressionSettings />
   </div>;
 }
@@ -180,5 +183,20 @@ function ProgressionSettings() {
       <output aria-live="polite" className="block text-village-text">{message}</output>
       <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-village-primary px-5 font-semibold text-village-on-primary disabled:opacity-50">{busy ? "Saving..." : "Save Progression Settings"}</button>
     </form>
+  </section>;
+}
+
+function AppearanceSettings() {
+  const { preference, setPreference } = useVillageTheme();
+  return <section className="min-w-0 space-y-4 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
+    <h3 className="text-lg font-semibold">Appearance</h3>
+    <p className="text-sm text-village-muted">Choose the appearance of this browser. Avatar themes are not affected.</p>
+    <label className="block font-semibold" htmlFor="village-theme-select">Application theme</label>
+    <select id="village-theme-select" value={preference} onChange={event => setPreference(event.target.value as VillageTheme)} className="min-h-12 w-full rounded-xl border border-village-border bg-village-base px-3 text-village-text">
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="system">System (follow device)</option>
+    </select>
+    <p className="text-xs text-village-muted">Changes apply immediately and are remembered when browser storage is available.</p>
   </section>;
 }

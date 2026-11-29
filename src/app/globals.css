@@ -19,40 +19,40 @@
 
 @layer base {
   body {
-    background-color: var(--color-surface-base);
-    color: #f8fafc;
+    background-color: var(--village-base);
+    color: var(--village-text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     user-select: none;
     -webkit-user-select: none;
   }
 }
 
-/* Custom Dark Glassmorphism Scrollbar */
+/* Theme-aware scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6); /* slate-900/60 */
+  background: var(--village-card); 
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.25); /* subtle indigo tint */
+  background: var(--village-border); 
   border-radius: 9999px;
-  border: 2px solid rgba(15, 23, 42, 0.6);
+  border: 2px solid var(--village-card);
   transition: background 0.2s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.5); /* brightens on hover/touch */
+  background: var(--village-primary); 
 }
 
 /* Firefox Support */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(99, 102, 241, 0.3) rgba(15, 23, 42, 0.6);
+  scrollbar-color: var(--village-border) var(--village-card);
 }
 [data-reduced-motion="true"],
 [data-reduced-motion="true"] *,
@@ -141,11 +141,11 @@
   outline: 2px solid var(--village-focus);
   outline-offset: 2px;
 }
-.parent-hub { color-scheme: dark; }
-[data-village-theme="light"] .parent-hub { color-scheme: light; }
+:root { color-scheme: dark; }
+:root[data-village-theme="light"] { color-scheme: light; }
 
 /* Kiosk controls retain visible keyboard focus across age layouts. */
-.village-kiosk :is(button, a, summary):focus-visible {
+:is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--village-focus);
   outline-offset: 2px;
 }

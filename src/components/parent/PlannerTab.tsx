@@ -43,7 +43,7 @@ export function PlannerTab({
     <div className="space-y-6">
       <Card className="flex items-center justify-between p-4">
         <div className="flex items-center gap-3">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Select Child:</span>
+          <span className="text-xs font-bold text-village-muted uppercase tracking-widest">Select Child:</span>
           <div className="flex gap-2">
             {childrenList.map((c) => (
               <Button
@@ -59,10 +59,10 @@ export function PlannerTab({
 
         {activeChild && ageProfile && (
           <div className="text-right">
-            <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
+            <span className="text-xs font-bold text-village-primary bg-village-card px-3 py-1 rounded-full border border-village-focus">
               {ageProfile.stageName} ({ageProfile.ageYears} yrs)
             </span>
-            <p className="text-[11px] text-slate-400 mt-1">Recommended: Up to {ageProfile.maxDailyTasks} tasks/day</p>
+            <p className="text-[11px] text-village-muted mt-1">Recommended: Up to {ageProfile.maxDailyTasks} tasks/day</p>
           </div>
         )}
       </Card>
@@ -75,11 +75,11 @@ export function PlannerTab({
           return (
             <Card key={day.id} className="p-3 flex flex-col justify-between">
               <div>
-                <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-800">
-                  <span className="font-bold text-sm text-slate-200">{day.label}</span>
+                <div className="flex justify-between items-center mb-3 pb-2 border-b border-village-border">
+                  <span className="font-bold text-sm text-village-text">{day.label}</span>
                   <span
                     className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                      isLimitExceeded ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : "bg-slate-800 text-slate-400"
+                      isLimitExceeded ? "bg-village-card text-village-star border border-village-star" : "bg-village-hover text-village-muted"
                     }`}
                   >
                     {dayAssignments.length} / {ageProfile?.maxDailyTasks || 5}
@@ -88,14 +88,14 @@ export function PlannerTab({
 
                 <div className="space-y-2 min-h-35">
                   {dayAssignments.length === 0 ? (
-                    <span className="text-[10px] text-slate-600 block text-center py-6">No tasks set</span>
+                    <span className="text-[10px] text-village-muted block text-center py-6">No tasks set</span>
                   ) : (
                     dayAssignments.map((a) => (
-                      <div key={a.id} className="bg-slate-800/80 border border-slate-700/80 p-2 rounded-xl flex items-center justify-between text-xs">
+                      <div key={a.id} className="bg-village-hover border border-village-border p-2 rounded-xl flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1.5 truncate">
-                          <span>{a.task.icon}</span> <strong className="truncate text-slate-200">{a.task.title}</strong>
+                          <span>{a.task.icon}</span> <strong className="truncate text-village-text">{a.task.title}</strong>
                         </span>
-                        <button onClick={() => onToggleAssignment(a.taskId, day.id)} className="text-slate-500 hover:text-red-400 transition ml-1">
+                        <button onClick={() => onToggleAssignment(a.taskId, day.id)} className="text-village-muted hover:text-village-danger transition ml-1">
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -107,7 +107,7 @@ export function PlannerTab({
               <Button
                 variant="secondary"
                 size="sm"
-                className="w-full mt-3 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border-indigo-500/30"
+                className="w-full mt-3 bg-village-card hover:bg-village-card text-village-primary border-village-focus"
                 onClick={() => setAddingDayId(day.id)}
               >
                 <Plus className="w-4 h-4" /> Add Task
@@ -120,12 +120,12 @@ export function PlannerTab({
       {addingDayId !== null && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
           <Card className="max-w-md w-full p-6">
-            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-village-border">
               <div>
                 <h3 className="text-xl font-bold flex items-center gap-2">
                   <span>📅</span> Add Tasks for {DAYS_OF_WEEK.find((d) => d.id === addingDayId)?.full}
                 </h3>
-                <p className="text-xs text-slate-400">Select chores for {activeChild?.name}</p>
+                <p className="text-xs text-village-muted">Select chores for {activeChild?.name}</p>
               </div>
               <Button variant="ghost" onClick={() => setAddingDayId(null)}>
                 <X className="w-5 h-5" />
@@ -144,24 +144,24 @@ export function PlannerTab({
                     onClick={() => onToggleAssignment(task.id, addingDayId)}
                     className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition min-h-12 ${
                       isAssigned
-                        ? "bg-indigo-600/30 border-indigo-500 text-white"
-                        : "bg-slate-800/50 border-slate-700/70 text-slate-300 hover:bg-slate-800"
+                        ? "bg-village-card border-village-focus text-village-text"
+                        : "bg-village-hover border-village-border text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-2xl">{task.icon}</span>
                       <div>
                         <h4 className="font-bold text-sm">{task.title}</h4>
-                        <span className="text-[10px] text-amber-400 font-bold">⭐ {task.starValue} Stars</span>
+                        <span className="text-[10px] text-village-star font-bold">⭐ {task.starValue} Stars</span>
                       </div>
                     </div>
 
                     {isAssigned ? (
-                      <span className="text-xs font-bold bg-indigo-500 text-white px-2.5 py-1 rounded-lg flex items-center gap-1">
+                      <span className="text-xs font-bold bg-village-primary-hover text-village-on-primary px-2.5 py-1 rounded-lg flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Added
                       </span>
                     ) : (
-                      <span className="text-xs font-bold bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                      <span className="text-xs font-bold bg-village-hover text-village-text px-2.5 py-1 rounded-lg flex items-center gap-1">
                         <Plus className="w-3.5 h-3.5" /> Add
                       </span>
                     )}

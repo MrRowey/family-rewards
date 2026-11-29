@@ -26,3 +26,6 @@ export function saveVillageTheme(value: VillageTheme): void {
     // Storage can be unavailable in restricted browsers.
   }
 }
+
+// Static, trusted script executed before the body is painted. No user input is interpolated.
+export const VILLAGE_THEME_BOOTSTRAP = `(function(){var p="dark";try{p=localStorage.getItem("lhv-theme")||"dark"}catch(e){};var t=p==="light"?"light":p==="system"&&typeof matchMedia==="function"&&!matchMedia("(prefers-color-scheme: dark)").matches?"light":"dark";document.documentElement.setAttribute("data-village-theme",t)})();`;

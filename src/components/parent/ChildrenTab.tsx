@@ -29,34 +29,34 @@ export function ChildrenTab({ childrenList, onAddChild, onDeleteChild }: Childre
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <Card className="h-fit">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <UserPlus className="w-5 h-5 text-indigo-400" /> Add Additional Child
+          <UserPlus className="w-5 h-5 text-village-primary" /> Add Additional Child
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="a11y-parent-ChildrenTab-tsx-1" className="block text-xs font-semibold text-slate-400 mb-1">Child&apos;s Name</label>
+            <label htmlFor="a11y-parent-ChildrenTab-tsx-1" className="block text-xs font-semibold text-village-muted mb-1">Child&apos;s Name</label>
             <input id="a11y-parent-ChildrenTab-tsx-1"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Archie"
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none"
+              className="w-full bg-village-hover border border-village-border rounded-xl px-4 py-3 text-sm focus:outline-none"
               required
             />
           </div>
 
           <div>
-            <label htmlFor="a11y-parent-ChildrenTab-tsx-2" className="block text-xs font-semibold text-slate-400 mb-1">Date of Birth</label>
+            <label htmlFor="a11y-parent-ChildrenTab-tsx-2" className="block text-xs font-semibold text-village-muted mb-1">Date of Birth</label>
             <input id="a11y-parent-ChildrenTab-tsx-2"
               type="date"
               value={dob}
               onChange={(e) => setDob(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-slate-100 text-sm focus:outline-none"
+              className="w-full bg-village-hover border border-village-border rounded-xl px-4 py-3 text-village-text text-sm focus:outline-none"
               required
             />
           </div>
 
           <div>
-            <div className="block text-xs font-semibold text-slate-400 mb-1" id="child-avatar-emoji-label">Avatar Emoji</div>
+            <div className="block text-xs font-semibold text-village-muted mb-1" id="child-avatar-emoji-label">Avatar Emoji</div>
             <div className="flex gap-2">
               {["🦁", "🐻", "🦊", "🦕", "🚀", "🦄"].map((e) => (
                 <button
@@ -64,7 +64,7 @@ export function ChildrenTab({ childrenList, onAddChild, onDeleteChild }: Childre
                   type="button"
                   onClick={() => setAvatar(e)}
                   className={`text-2xl p-2 rounded-xl border min-h-12 min-w-12 ${
-                    avatar === e ? "bg-indigo-600 border-indigo-400" : "bg-slate-800 border-slate-700"
+                    avatar === e ? "bg-village-primary border-village-focus" : "bg-village-hover border-village-border"
                   }`}
                 >
                   {e}
@@ -88,13 +88,13 @@ export function ChildrenTab({ childrenList, onAddChild, onDeleteChild }: Childre
                 <span className="text-4xl">{child.avatar}</span>
                 <div>
                   <h3 className="font-bold text-lg">{child.name}</h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-village-muted">
                     {child.dob ? `DOB: ${new Date(child.dob).toLocaleDateString()}` : `Stage: ${child.stageName || "Kiosk Profile"}`}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-amber-400 font-bold">⭐ {child.stars} Stars</span>
+                <span className="text-village-star font-bold">⭐ {child.stars} Stars</span>
                 <Button variant="danger" onClick={() => onDeleteChild(child.id, child.name)}>
                   <Trash2 className="w-5 h-5" />
                 </Button>

@@ -52,27 +52,27 @@ export default function FirstTimeSetup() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6 select-none">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl">
+    <main className="min-h-screen bg-village-base text-village-text flex items-center justify-center p-6 select-none">
+      <div className="bg-village-card border border-village-border rounded-3xl p-8 max-w-md w-full shadow-2xl">
         <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl border border-indigo-500/30">
+          <div className="p-3 bg-village-card text-village-primary rounded-2xl border border-village-focus">
             <Image src="/branding/logo.svg" alt="" width={48} height={40} className="object-contain" />
           </div>
           <div>
             <h1 className="text-2xl font-black">Little Heroes Village</h1>
-            <p className="text-xs text-slate-400">Initial setup — create your parent PIN</p>
+            <p className="text-xs text-village-muted">Initial setup — create your parent PIN</p>
           </div>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-2xl text-xs font-bold mb-6">
+          <div className="bg-village-card border border-village-danger text-village-danger p-4 rounded-2xl text-xs font-bold mb-6">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSetup} className="space-y-5">
           <div>
-            <label htmlFor="a11y-setup-page-tsx-1" className="block text-xs font-bold text-slate-400 mb-2">
+            <label htmlFor="a11y-setup-page-tsx-1" className="block text-xs font-bold text-village-muted mb-2">
               PIN Length: {pinLength} Digits
             </label>
             <input id="a11y-setup-page-tsx-1"
@@ -85,12 +85,12 @@ export default function FirstTimeSetup() {
                 setParentPin("");
                 setConfirmPin("");
               }}
-              className="w-full accent-indigo-500 cursor-pointer"
+              className="w-full accent-village-primary cursor-pointer"
             />
           </div>
 
           <div>
-            <label htmlFor="a11y-setup-page-tsx-2" className="block text-xs font-bold text-slate-400 mb-1">Enter Parent PIN</label>
+            <label htmlFor="a11y-setup-page-tsx-2" className="block text-xs font-bold text-village-muted mb-1">Enter Parent PIN</label>
             <input id="a11y-setup-page-tsx-2"
               type="password"
               autoComplete="new-password"
@@ -98,14 +98,14 @@ export default function FirstTimeSetup() {
               maxLength={pinLength}
               value={parentPin}
               onChange={(e) => setParentPin(e.target.value.replace(/\D/g, ""))}
-              className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-center text-xl font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full bg-village-hover border border-village-border rounded-2xl px-4 py-3 text-center text-xl font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-village-focus"
               placeholder="••••"
               required
             />
           </div>
 
           <div>
-            <label htmlFor="a11y-setup-page-tsx-3" className="block text-xs font-bold text-slate-400 mb-1">Confirm Parent PIN</label>
+            <label htmlFor="a11y-setup-page-tsx-3" className="block text-xs font-bold text-village-muted mb-1">Confirm Parent PIN</label>
             <input id="a11y-setup-page-tsx-3"
               type="password"
               autoComplete="new-password"
@@ -113,7 +113,7 @@ export default function FirstTimeSetup() {
               maxLength={pinLength}
               value={confirmPin}
               onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
-              className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-4 py-3 text-center text-xl font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full bg-village-hover border border-village-border rounded-2xl px-4 py-3 text-center text-xl font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-village-focus"
               placeholder="••••"
               required
             />
@@ -122,7 +122,7 @@ export default function FirstTimeSetup() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full bg-indigo-600 hover:bg-indigo-500 font-bold py-4 rounded-2xl text-sm transition shadow-lg flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+            className="w-full bg-village-primary hover:bg-village-primary-hover text-village-on-primary font-bold py-4 rounded-2xl text-sm transition shadow-lg flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
           >
             <Lock className="w-4 h-4" /> Save Security PIN <ArrowRight className="w-4 h-4" />
           </button>

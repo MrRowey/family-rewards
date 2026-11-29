@@ -43,60 +43,60 @@ export function ShopTab({ rewards, childrenList, onCreateReward, onAssignReward 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <Card className="h-fit">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <ShoppingBag className="w-5 h-5 text-indigo-400" /> Create Shop Reward
+          <ShoppingBag className="w-5 h-5 text-village-primary" /> Create Shop Reward
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="a11y-parent-ShopTab-tsx-1" className="block text-xs font-semibold text-slate-400 mb-1">Reward Name</label>
+            <label htmlFor="a11y-parent-ShopTab-tsx-1" className="block text-xs font-semibold text-village-muted mb-1">Reward Name</label>
             <input id="a11y-parent-ShopTab-tsx-1"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Screen Time"
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none"
+              className="w-full bg-village-hover border border-village-border rounded-xl px-4 py-3 text-sm focus:outline-none"
               required
             />
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label htmlFor="a11y-parent-ShopTab-tsx-2" className="block text-xs font-semibold text-slate-400 mb-1">Icon</label>
+              <label htmlFor="a11y-parent-ShopTab-tsx-2" className="block text-xs font-semibold text-village-muted mb-1">Icon</label>
               <input id="a11y-parent-ShopTab-tsx-2"
                 type="text"
                 value={icon}
                 onChange={(e) => setIcon(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 text-center text-xl"
+                className="w-full bg-village-hover border border-village-border rounded-xl px-3 py-3 text-center text-xl"
               />
             </div>
             <div>
-              <label htmlFor="a11y-parent-ShopTab-tsx-3" className="block text-xs font-semibold text-slate-400 mb-1">Star Cost</label>
+              <label htmlFor="a11y-parent-ShopTab-tsx-3" className="block text-xs font-semibold text-village-muted mb-1">Star Cost</label>
               <input id="a11y-parent-ShopTab-tsx-3"
                 type="number"
                 value={cost}
                 onChange={(e) => setCost(Number(e.target.value))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 font-bold text-amber-400 text-sm"
+                className="w-full bg-village-hover border border-village-border rounded-xl px-3 py-3 font-bold text-village-star text-sm"
               />
             </div>
             <div>
-              <label htmlFor="a11y-parent-ShopTab-tsx-4" className="block text-xs font-semibold text-slate-400 mb-1">Stock</label>
+              <label htmlFor="a11y-parent-ShopTab-tsx-4" className="block text-xs font-semibold text-village-muted mb-1">Stock</label>
               <input id="a11y-parent-ShopTab-tsx-4"
                 type="number"
                 value={stock}
                 onChange={(e) => setStock(Number(e.target.value))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 font-bold text-sm"
+                className="w-full bg-village-hover border border-village-border rounded-xl px-3 py-3 font-bold text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="a11y-parent-ShopTab-tsx-5" className="block text-xs font-semibold text-slate-400 mb-1">Target Age Bracket</label>
+            <label htmlFor="a11y-parent-ShopTab-tsx-5" className="block text-xs font-semibold text-village-muted mb-1">Target Age Bracket</label>
             <select id="a11y-parent-ShopTab-tsx-5"
               onChange={(e) => {
                 const [min, max] = e.target.value.split("-").map(Number);
                 setMinAge(min);
                 setMaxAge(max);
               }}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs text-slate-200"
+              className="w-full bg-village-hover border border-village-border rounded-xl px-4 py-3 text-xs text-village-text"
             >
               <option value="2-4">Toddler Stage (2–4)</option>
               <option value="5-8">Early Primary (5–8)</option>
@@ -121,18 +121,18 @@ export function ShopTab({ rewards, childrenList, onCreateReward, onAssignReward 
                   <span className="text-3xl">{rw.icon}</span>
                   <div>
                     <h3 className="font-bold">{rw.title}</h3>
-                    <p className="text-xs text-slate-400">
-                      Stock: <strong className="text-indigo-400">{rw.currentStock} / {rw.monthlyStock}</strong> | Ages {rw.minAge}–{rw.maxAge} yrs
+                    <p className="text-xs text-village-muted">
+                      Stock: <strong className="text-village-primary">{rw.currentStock} / {rw.monthlyStock}</strong> | Ages {rw.minAge}–{rw.maxAge} yrs
                     </p>
                   </div>
                 </div>
-                <span className="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-full font-bold text-sm">
+                <span className="bg-village-card text-village-star border border-village-star px-3 py-1 rounded-full font-bold text-sm">
                   ⭐ {rw.starCost}
                 </span>
               </div>
 
-              <div className="border-t border-slate-800 pt-3 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-semibold text-[10px] uppercase tracking-wider">Visible To:</span>
+              <div className="border-t border-village-border pt-3 flex items-center justify-between text-xs">
+                <span className="text-village-muted font-semibold text-[10px] uppercase tracking-wider">Visible To:</span>
                 <div className="flex gap-1.5">
                   {childrenList.map((c) => {
                     const isAssigned = rw.assignments?.some((a) => a.childId === c.id) || rw.assignments?.length === 0;
@@ -142,8 +142,8 @@ export function ShopTab({ rewards, childrenList, onCreateReward, onAssignReward 
                         onClick={() => onAssignReward(rw.id, c.id)}
                         className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
                           isAssigned
-                            ? "bg-indigo-600/30 border-indigo-500 text-indigo-200"
-                            : "bg-slate-800 border-slate-700 text-slate-500"
+                            ? "bg-village-card border-village-focus text-village-primary"
+                            : "bg-village-hover border-village-border text-village-muted"
                         }`}
                       >
                         {c.avatar} {c.name}
