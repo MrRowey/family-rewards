@@ -82,103 +82,103 @@ export default function ChildProfilePage({ params }: { params: Promise<{ childId
   const currency = avatarCurrencyName(child?.avatarTheme, data?.avatarCoins ?? 0);
 
   return <main data-reduced-motion={config.reducedMotion} data-large-kiosk-text={config.largeKioskText}
-    className="min-h-screen select-none bg-linear-to-b from-slate-950 via-slate-900 to-slate-950 px-4 py-5 text-white sm:px-8 sm:py-8">
+    className="village-kiosk min-h-screen select-none bg-village-base px-4 py-5 text-village-text sm:px-8 sm:py-8">
     <div className="mx-auto max-w-6xl space-y-5">
       <header className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => router.push(`/kid/${path}`)}
           aria-label="Back to chores"
-          className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-white/10 bg-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-400">
+          className="flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-village-focus bg-village-hover focus-visible:outline-2 focus-visible:outline-village-focus">
           <ArrowLeft aria-hidden="true" />
         </button>
         <div className="min-w-0">
           <h1 className="text-2xl font-black sm:text-3xl">{child ? `${child.name}'s Profile` : "My Profile"}</h1>
-          <p className="text-sm text-slate-400">Your avatar, levels and achievements</p>
+          <p className="text-sm text-village-muted">Your avatar, levels and achievements</p>
         </div>
       </header>
 
-      {error && <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-950/50 p-5">
+      {error && <div role="alert" className="rounded-2xl border border-village-danger bg-village-card text-village-danger p-5">
         <p>{error}</p>
-        <button type="button" onClick={() => router.push("/")} className="mt-3 min-h-12 rounded-xl bg-indigo-600 px-5 font-bold">Family Hub</button>
+        <button type="button" onClick={() => router.push("/")} className="mt-3 min-h-12 rounded-xl bg-village-primary text-village-on-primary px-5 font-bold">Family Hub</button>
       </div>}
-      {!child && !error && <output className="block rounded-xl bg-slate-900 p-6">Opening your profile…</output>}
+      {!child && !error && <output className="block rounded-xl bg-village-card p-6">Opening your profile…</output>}
 
       {child && data && <>
         <div className="grid gap-4 md:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)]">
-          <section aria-label="My avatar" className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-white/10 bg-slate-900/80 p-6 text-center">
-            <div className="flex h-52 w-52 items-center justify-center rounded-3xl bg-slate-950/90 p-4 ring-2 ring-indigo-400/30 sm:h-60 sm:w-60">
+          <section aria-label="My avatar" className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-village-focus bg-village-card p-6 text-center">
+            <div className="flex h-52 w-52 items-center justify-center rounded-3xl bg-village-base p-4 ring-2 ring-village-focus sm:h-60 sm:w-60">
               {child.avatarConfig ? <AvatarDisplay theme={child.avatarTheme} config={child.avatarConfig} seed={child.id} fallbackEmoji={child.avatar} size={184} /> :
                 child.avatar.startsWith("/") ? <Image src={child.avatar} alt="Your avatar" width={184} height={184} unoptimized className="h-44 w-44 rounded-2xl object-contain"/> :
                 <span aria-label="Your current avatar" className="text-7xl">{child.avatar || "🦁"}</span>}
             </div>
             <p className="text-lg font-black">{child.name}&apos;s Avatar</p>
             <button type="button" onClick={() => router.push(`/child/${path}/avatar`)}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 font-black hover:bg-indigo-500">
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-village-primary text-village-on-primary px-5 font-black hover:bg-village-primary-hover">
               <Pencil size={20} aria-hidden="true" /> {child.avatarConfig ? "Edit Avatar" : "Create My Avatar"}
             </button>
           </section>
 
-          <section aria-label="My level and rewards" className="flex flex-col justify-between gap-4 rounded-3xl border border-white/10 bg-slate-900/80 p-5 sm:p-6">
+          <section aria-label="My level and rewards" className="flex flex-col justify-between gap-4 rounded-3xl border border-village-focus bg-village-card p-5 sm:p-6">
             <div>
               <h2 className="mb-3 text-xl font-black">✨ My Progress</h2>
               <CompactXpProgress progress={data.progress} avatarCoins={data.avatarCoins}
                 theme={child.avatarTheme} rules={data.rules} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 p-4">
-                <span className="flex items-center gap-2 text-sm font-bold text-amber-200"><Star size={18}/> Stars</span>
-                <strong className="mt-2 block text-2xl text-amber-300">{child.stars}</strong>
+              <div className="rounded-2xl border border-village-star bg-village-card p-4">
+                <span className="flex items-center gap-2 text-sm font-bold text-village-star"><Star size={18}/> Stars</span>
+                <strong className="mt-2 block text-2xl text-village-star">{child.stars}</strong>
               </div>
-              <div className="rounded-2xl border border-indigo-400/20 bg-indigo-500/10 p-4">
-                <span className="flex items-center gap-2 text-sm font-bold text-indigo-200"><Trophy size={18}/> Badges</span>
-                <strong className="mt-2 block text-2xl text-indigo-100">{earned.length} / {data.achievements.length}</strong>
+              <div className="rounded-2xl border border-village-focus bg-village-card p-4">
+                <span className="flex items-center gap-2 text-sm font-bold text-village-primary"><Trophy size={18}/> Badges</span>
+                <strong className="mt-2 block text-2xl text-village-primary">{earned.length} / {data.achievements.length}</strong>
               </div>
             </div>
             <button type="button" onClick={() => router.push(`/shop?childId=${path}`)}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-indigo-400/40 bg-slate-800 px-4 font-bold">
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-village-focus bg-village-hover px-4 font-bold">
               <ShoppingBag size={20} aria-hidden="true"/> Visit Reward Shop
             </button>
           </section>
         </div>
 
-        <section aria-label="My achievements" className="rounded-3xl border border-amber-400/20 bg-slate-900/80 p-5 sm:p-6">
+        <section aria-label="My achievements" className="rounded-3xl border border-village-star bg-village-card p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-black">🏆 My Achievements</h2>
-              <p className="text-sm text-slate-400">{earned.length} unlocked · Earn more badges and {currency}!</p>
+              <p className="text-sm text-village-muted">{earned.length} unlocked · Earn more badges and {currency}!</p>
             </div>
             <button type="button" onClick={() => router.push(`/kid/${path}/achievements`)}
-              className="flex min-h-12 items-center gap-2 rounded-xl bg-indigo-600 px-4 font-bold">
+              className="flex min-h-12 items-center gap-2 rounded-xl bg-village-primary text-village-on-primary px-4 font-bold">
               All Achievements <ChevronRight size={18} aria-hidden="true"/>
             </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {earned.slice(-3).toReversed().map(item =>
-              <article key={item.key} className="flex min-h-20 items-center gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
+              <article key={item.key} className="flex min-h-20 items-center gap-3 rounded-2xl border border-village-star bg-village-card p-4">
                 <span aria-hidden="true" className="text-4xl">{item.icon}</span>
-                <div><h3 className="font-black">{item.title}</h3><p className="text-xs text-amber-200">Unlocked</p></div>
+                <div><h3 className="font-black">{item.title}</h3><p className="text-xs text-village-star">Unlocked</p></div>
               </article>)}
-            {earned.length === 0 && <div className="col-span-full rounded-2xl bg-slate-800 p-5 text-center text-slate-300">
-              <Award className="mx-auto mb-2 text-amber-300" aria-hidden="true"/> Your first badge is waiting. Try a chore!
+            {earned.length === 0 && <div className="col-span-full rounded-2xl bg-village-hover p-5 text-center text-village-text">
+              <Award className="mx-auto mb-2 text-village-star" aria-hidden="true"/> Your first badge is waiting. Try a chore!
             </div>}
           </div>
           {nextBadges.length > 0 && <div className="mt-4 flex flex-wrap gap-2">
-            <span className="text-sm font-bold text-slate-400">Up next:</span>
-            {nextBadges.map(item => <span key={item.key} className="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-300">{item.icon} {item.title} ({item.current}/{item.threshold})</span>)}
+            <span className="text-sm font-bold text-village-muted">Up next:</span>
+            {nextBadges.map(item => <span key={item.key} className="rounded-full border border-village-border bg-village-base px-3 py-1 text-xs text-village-text">{item.icon} {item.title} ({item.current}/{item.threshold})</span>)}
           </div>}
         </section>
       </>}
     </div>
 
     {notice && <output aria-live="polite"
-      className={`pointer-events-none fixed right-4 top-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-amber-400/50 bg-slate-900 p-4 shadow-2xl ${config.reducedMotion ? "" : "animate-in fade-in slide-in-from-top-4"}`}>
+      className={`pointer-events-none fixed right-4 top-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-village-star bg-village-card p-4 shadow-2xl ${config.reducedMotion ? "" : "animate-in fade-in slide-in-from-top-4"}`}>
       <div className="flex items-center gap-3"><span aria-hidden="true" className="text-3xl">🎉</span>
-        <div><strong className="text-lg text-amber-200">Achievement Unlocked!</strong>
-          <p className="mt-1 text-sm text-slate-100">
+        <div><strong className="text-lg text-village-star">Achievement Unlocked!</strong>
+          <p className="mt-1 text-sm text-village-text">
             {notice.achievements.length === 1
               ? `${notice.achievements[0].icon} ${notice.achievements[0].title}`
               : `${notice.achievements.length} new badges: ${notice.achievements.map(item => item.title).join(", ")}`}
           </p>
-          <p className="mt-1 text-sm font-semibold text-amber-300">+{notice.achievements.length * notice.rewardPerBadge} {avatarCurrencyName(child?.avatarTheme, notice.achievements.length * notice.rewardPerBadge)} in achievement rewards</p>
+          <p className="mt-1 text-sm font-semibold text-village-star">+{notice.achievements.length * notice.rewardPerBadge} {avatarCurrencyName(child?.avatarTheme, notice.achievements.length * notice.rewardPerBadge)} in achievement rewards</p>
         </div>
       </div>
     </output>}
