@@ -77,6 +77,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
     return { ...config, options: next };
   }, [config, properties]);
   const setOption = (key: string, value: string[] | boolean) => {
+    setPreviewPart(null);
     setConfig(previous => ({ ...previous, options: { ...previous.options, [key]: value } }));
     playSfx("click");
   };
@@ -102,7 +103,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
   };
   const previewConfig = previewPart ? { ...equippedConfig, options: { ...equippedConfig.options, [previewPart.component]: [previewPart.variant] } } : equippedConfig;
   const save = async () => {
-    if (firstAvatar === undefined || saving) return;
+    if (firstAvatar === undefined || saving || buying || previewPart) return;
     setSaving(true);
     setError("");
     try {
@@ -123,45 +124,43 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
       <button type="button" onClick={() => router.back()} className="min-h-12 rounded-2xl border border-white/20 px-4 flex items-center gap-2"><ArrowLeft size={18}/> Back</button>
       <div className="text-center"><h1 className="font-black text-xl flex items-center gap-2"><Sparkles className="text-amber-400"/> Avatar Dressing Room</h1><p className="text-slate-400 text-xs">{completedChores} chores completed · 🪙 {coins} {avatarCurrencyName(theme, coins)}</p></div>
-      <button type="button" onClick={() => void save()} disabled={saving || buying || firstAvatar === undefined} className="min-h-12 rounded-2xl bg-emerald-600 px-5 font-bold disabled:opacity-50 flex items-center gap-2"><Check size={18}/>{saving ? "Saving..." : "Equip Look"}</button>
+      <button type="button" onClick={() => void save()} disabled={saving || buying || !!previewPart || firstAvatar === undefined} className="min-h-12 rounded-2xl bg-emerald-600 px-5 font-bold disabled:opacity-50 flex items-center gap-2"><Check size={18}/>{saving ? "Saving..." : "Equip Look"}</button>
     </header>
     {error && <p role="alert" className="my-4 text-amber-300">{error}</p>}
     <div className="w-full max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 pt-5">
       <section className="lg:col-span-4 lg:sticky lg:top-5 lg:self-start rounded-3xl bg-slate-900 border border-white/10 p-5 flex flex-col items-center gap-5">
         <div className="w-64 h-64 max-w-full rounded-3xl border-4 border-indigo-500/40 bg-slate-950 p-4 flex items-center justify-center">
-          <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(equippedConfig)} size={200}/>
+          <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(previewConfig)} size={200}/>
         </div>
         <h2 className="text-lg font-black">{selected.name}</h2>
+        {previewPart && <div className="w-full rounded-2xl border border-village-border bg-village-card text-village-text p-4 flex flex-col items-center gap-3">
+          <h2 role="status" className="text-lg font-black">Preview: {label(previewPart.variant)}</h2>
+          <p className="text-sm text-slate-300 text-center">See how this {label(previewPart.component.replace(/Variant$/, ""))} looks on your avatar before buying.</p>
+          <p className="text-amber-300 font-bold">🔒 {AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)} · You have {coins}</p>
+          {coins >= AVATAR_VARIANT_PRICE && <p className="text-sm">After buying: {coins - AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, coins - AVATAR_VARIANT_PRICE)}</p>}
+          {error && <p role="alert" className="text-amber-300 text-sm">{error}</p>}
+          <button type="button" disabled={buying || firstAvatar || coins < AVATAR_VARIANT_PRICE} onClick={() => void chooseVariant(previewPart.component, previewPart.variant, previewPart.first)} className="w-full min-h-12 rounded-xl bg-village-primary text-village-on-primary font-bold disabled:opacity-50">{buying ? "Unlocking..." : firstAvatar ? "Save your starter avatar first" : coins < AVATAR_VARIANT_PRICE ? "Not enough coins" : "Buy"}</button>
+          <button type="button" disabled={buying} onClick={() => setPreviewPart(null)} className="w-full min-h-12 rounded-xl border border-white/20">Cancel preview</button>
+        </div>}
+
         {(firstAvatar || canSwitchTheme) ? <>
           <p className="text-sm text-slate-300 text-center">Choose an avatar theme. Children under 8 need parent approval to change it after first setup.</p>
           <div className="flex flex-wrap justify-center gap-2">
             {THEMES.filter(t => !["adventurer", "funEmoji"].includes(t.id)).map(t =>
-              <button type="button" key={t.id} aria-pressed={theme === t.id} onClick={() => { setTheme(t.id); setConfig({ flip: "none", options: {} }); setActiveTab(t.parts[0] || "colours"); playSfx("click"); }}
+              <button type="button" key={t.id} aria-pressed={theme === t.id} disabled={buying || saving} onClick={() => { setPreviewPart(null); setTheme(t.id); setConfig({ flip: "none", options: {} }); setActiveTab(t.parts[0] || "colours"); playSfx("click"); }}
                 className={`min-h-12 rounded-xl px-4 text-sm font-bold border ${theme === t.id ? "bg-indigo-600 border-indigo-400" : "bg-slate-950 border-white/20"}`}>{t.name}</button>
             )}
           </div>
-        </> : <button type="button" onClick={() => setThemeApproval(true)} className="min-h-11 rounded-xl border border-amber-500/50 px-4 text-sm font-bold text-amber-300">Ask Parent to Switch Theme</button>}
+        </> : <button type="button" disabled={buying || saving} onClick={() => { setPreviewPart(null); setThemeApproval(true); }} className="min-h-11 rounded-xl border border-amber-500/50 px-4 text-sm font-bold text-amber-300">Ask Parent to Switch Theme</button>}
         {themeApproval && <div className="relative z-[70]"><PinPadModal onClose={() => setThemeApproval(false)} onSuccess={() => { setThemeApproval(false); setCanSwitchTheme(true); }}/></div>}
       </section>
-      {previewPart && <dialog open aria-label="Preview locked avatar part" className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-slate-900 p-6 flex flex-col items-center gap-4">
-          <h2 className="text-xl font-black">Preview: {label(previewPart.variant)}</h2>
-          <p className="text-sm text-slate-300 text-center">See how this {label(previewPart.component.replace(/Variant$/, ""))} looks on your avatar before buying.</p>
-          <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(previewConfig)} size={220}/>
-          <p className="text-amber-300 font-bold">🔒 {AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)} · You have {coins}</p>
-          {coins >= AVATAR_VARIANT_PRICE && <p className="text-sm">After buying: {coins - AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, coins - AVATAR_VARIANT_PRICE)}</p>}
-          {error && <p role="alert" className="text-amber-300 text-sm">{error}</p>}
-          <button type="button" disabled={buying || firstAvatar || coins < AVATAR_VARIANT_PRICE} onClick={() => void chooseVariant(previewPart.component, previewPart.variant, previewPart.first)} className="w-full min-h-12 rounded-xl bg-indigo-600 font-bold disabled:opacity-50">{buying ? "Unlocking..." : firstAvatar ? "Save your starter avatar first" : coins < AVATAR_VARIANT_PRICE ? "Not enough coins" : "Buy"}</button>
-          <button type="button" disabled={buying} onClick={() => setPreviewPart(null)} className="w-full min-h-12 rounded-xl border border-white/20">Cancel</button>
-        </div>
-      </dialog>}
       <section className="lg:col-span-8 rounded-3xl bg-slate-900 border border-white/10 p-5 space-y-5">
         <nav aria-label="Avatar customisation categories" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-white/10 pb-4 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
-          {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} onClick={() => setActiveTab(part)}
+          {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab(part); }}
             className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>{label(part)}</button>)}
-          <button type="button" aria-pressed={activeTab === "colours"} onClick={() => setActiveTab("colours")} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "colours" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Colours</button>
-          <button type="button" aria-pressed={activeTab === "frames"} onClick={() => setActiveTab("frames")} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "frames" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Milestone Frames</button>
-          <button type="button" aria-pressed={activeTab === "flip"} onClick={() => setActiveTab("flip")} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "flip" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Flip</button>
+          <button type="button" aria-pressed={activeTab === "colours"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("colours"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "colours" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Colours</button>
+          <button type="button" aria-pressed={activeTab === "frames"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("frames"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "frames" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Milestone Frames</button>
+          <button type="button" aria-pressed={activeTab === "flip"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("flip"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "flip" ? "bg-indigo-600 border-indigo-400" : "border-white/20 bg-slate-950"}`}>Flip</button>
         </nav>
         {activeTab === "frames" && <div>
           <h2 className="font-black mb-2">Exclusive milestone frames</h2>
@@ -194,11 +193,11 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
                 ...equippedConfig,
                 options: { ...equippedConfig.options, [key]: [choice] },
               };
-              return <button type="button" key={choice} aria-pressed={active}
+              return <button type="button" key={choice} aria-pressed={active || (previewPart?.component === key && previewPart.variant === choice)}
                 aria-label={`${label(choice)}${locked ? `, locked, ${AVATAR_VARIANT_PRICE} ${avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)}` : ", available"}`}
-                onClick={() => { if (!locked) setOption(key, [choice]); else setPreviewPart({ component: key, variant: choice, first: choices[0] }); }}
-                disabled={buying}
-                className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl border p-2 text-center text-xs transition-colors ${active ? "border-indigo-400 bg-indigo-600/30" : "border-white/20 bg-slate-950 hover:border-indigo-400/70"}`}>
+                onClick={() => { setError(""); if (!locked) setOption(key, [choice]); else setPreviewPart({ component: key, variant: choice, first: choices[0] }); }}
+                disabled={buying || saving}
+                className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl border p-2 text-center text-xs transition-colors ${previewPart?.component === key && previewPart.variant === choice ? "border-village-primary bg-village-hover" : active ? "border-indigo-400 bg-indigo-600/30" : "border-white/20 bg-slate-950 hover:border-indigo-400/70"}`}>
                 <span className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-slate-800">
                   <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(thumbnailConfig)} size={76}/>
                   {locked && <span className="absolute right-0.5 top-0.5 rounded-full bg-slate-950/90 p-1 text-amber-300"><Lock size={13}/></span>}
