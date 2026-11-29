@@ -148,7 +148,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
           <div className="flex flex-wrap justify-center gap-2">
             {THEMES.filter(t => !["adventurer", "funEmoji"].includes(t.id)).map(t =>
               <button type="button" key={t.id} aria-pressed={theme === t.id} disabled={buying || saving} onClick={() => { setPreviewPart(null); setTheme(t.id); setConfig({ flip: "none", options: {} }); setActiveTab(t.parts[0] || "colours"); playSfx("click"); }}
-                className={`min-h-12 rounded-xl px-4 text-sm font-bold border ${theme === t.id ? "bg-village-primary text-village-on-primary border-village-focus" : "bg-village-base border-village-focus"}`}>{t.name}</button>
+                className={`min-h-12 rounded-xl px-4 text-sm font-bold border ${theme === t.id ? "bg-village-primary text-village-on-primary border-village-focus" : "bg-village-base border-village-border hover:bg-village-hover"}`}>{t.name}</button>
             )}
           </div>
         </> : <button type="button" disabled={buying || saving} onClick={() => { setPreviewPart(null); setThemeApproval(true); }} className="min-h-11 rounded-xl border border-village-star px-4 text-sm font-bold text-village-star">Ask Parent to Switch Theme</button>}
@@ -157,10 +157,10 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
       <section className="lg:col-span-8 min-w-0 rounded-3xl bg-village-card border border-village-focus p-5 space-y-5">
         <nav aria-label="Avatar customisation categories" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-village-focus pb-4 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
           {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab(part); }}
-            className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-focus bg-village-base"}`}>{label(part)}</button>)}
-          <button type="button" aria-pressed={activeTab === "colours"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("colours"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "colours" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-focus bg-village-base"}`}>Colours</button>
-          <button type="button" aria-pressed={activeTab === "frames"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("frames"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "frames" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-focus bg-village-base"}`}>Milestone Frames</button>
-          <button type="button" aria-pressed={activeTab === "flip"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("flip"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "flip" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-focus bg-village-base"}`}>Flip</button>
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>{label(part)}</button>)}
+          <button type="button" aria-pressed={activeTab === "colours"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("colours"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "colours" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>Colours</button>
+          <button type="button" aria-pressed={activeTab === "frames"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("frames"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "frames" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>Milestone Frames</button>
+          <button type="button" aria-pressed={activeTab === "flip"} disabled={buying || saving} onClick={() => { setPreviewPart(null); setActiveTab("flip"); }} className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === "flip" ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>Flip</button>
         </nav>
         {activeTab === "frames" && <div>
           <h2 className="font-black mb-2">Exclusive milestone frames</h2>
@@ -168,14 +168,14 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
           <div className="flex flex-wrap gap-2">
             {[{ id: "", name: "No frame" }, ...ownedFrames.map(frame => ({ id: frame, name: `Level ${frame.split("-")[1]} Halo` }))].map(frame =>
               <button type="button" key={frame.id} aria-pressed={(config.frame || "") === frame.id} onClick={() => setConfig(previous => ({ ...previous, frame: frame.id || undefined }))}
-                className={`min-h-11 rounded-xl border px-4 text-sm ${(config.frame || "") === frame.id ? "border-village-star bg-village-card" : "border-village-focus bg-village-base"}`}>{frame.name}</button>
+                className={`min-h-11 rounded-xl border px-4 text-sm ${(config.frame || "") === frame.id ? "border-village-star bg-village-card" : "border-village-border bg-village-base hover:bg-village-hover"}`}>{frame.name}</button>
             )}
           </div>
         </div>}
         {activeTab === "flip" && <div><h2 className="font-black mb-3">Flip your avatar</h2><div className="flex flex-wrap gap-2">
           {(["none", "horizontal", "vertical", "both"] as const).map(value =>
             <button type="button" key={value} aria-pressed={(config.flip || "none") === value} onClick={() => setConfig(prev => ({ ...prev, flip: value }))}
-              className={`min-h-12 rounded-xl border px-4 capitalize ${(config.flip || "none") === value ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-focus"}`}>{value}</button>
+              className={`min-h-12 rounded-xl border px-4 capitalize ${(config.flip || "none") === value ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border hover:bg-village-hover"}`}>{value}</button>
           )}
         </div></div>}
         {selected.parts.filter(part => part === activeTab).map(part => {
