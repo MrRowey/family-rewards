@@ -10,7 +10,7 @@ export function CreateDialog({ label, children, showPlus = true }: { label: stri
   return (
     <>
       <button type="button" onClick={() => dialog.current?.showModal()}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-village-primary px-4 font-semibold text-village-on-primary hover:bg-white">
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-village-primary px-4 font-semibold text-village-on-primary hover:bg-village-primary-hover">
         {showPlus && <Plus size={18} />} {label}
       </button>
       <dialog ref={dialog} aria-labelledby={titleId}

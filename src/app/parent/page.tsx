@@ -349,7 +349,7 @@ export default function ParentDashboard() {
   const totalPending = pendingTasks.length + pendingRedemptions.length;
 
   return (
-    <div className="flex flex-col sm:flex-row h-dvh bg-village-base text-village-text font-sans">
+    <div className="parent-hub flex flex-col sm:flex-row h-dvh bg-village-base text-village-text font-sans">
       {/* SIDEBAR NAVIGATION */}
       <ParentSidebar activeMenu={activeMenu} setActiveMenu={setActiveMenu} collapsedCategories={collapsedCategories} toggleCategory={toggleCategory} totalPending={totalPending} pendingRefunds={redemptionsHistory.filter((item) => item.refundState === "PENDING").length} loadPortalData={loadPortalData} handleLogout={handleLogout} />
 

@@ -135,3 +135,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Parent Hub controls use the same accessible focus treatment in both themes. */
+.parent-hub :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--village-focus);
+  outline-offset: 2px;
+}
+.parent-hub { color-scheme: dark; }
+[data-village-theme="light"] .parent-hub { color-scheme: light; }

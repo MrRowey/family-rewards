@@ -57,7 +57,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "task_approvals"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <span className="flex items-center gap-2"><CheckSquare className="w-4 h-4" /> Review Requests</span>
@@ -89,7 +89,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "task_vault"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Layers className="w-4 h-4" /> Chore Library
@@ -100,7 +100,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "task_scheduler"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Calendar className="w-4 h-4" /> Chore Scheduler
@@ -129,7 +129,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "shop_items"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Gift className="w-4 h-4" /> Shop Items
@@ -140,7 +140,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "shop_group"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Users2 className="w-4 h-4" /> Group Goals
@@ -151,7 +151,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "shop_visibility"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Eye className="w-4 h-4" /> Shop Planner
@@ -162,7 +162,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "shop_refunds"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <RotateCcw className="w-4 h-4" /> Shop Refunds
@@ -192,7 +192,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "user_children"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Users className="w-4 h-4" /> Child Profiles
@@ -221,7 +221,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "admin_settings"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <Sliders className="w-4 h-4" /> Settings
@@ -232,7 +232,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "admin_analytics"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <BarChart3 className="w-4 h-4" /> Family Stats
@@ -243,7 +243,7 @@ export function ParentSidebar({ activeMenu, setActiveMenu, collapsedCategories, 
                     className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl transition min-h-11 ${
                       activeMenu === "admin_audit"
                         ? "bg-village-primary text-village-on-primary"
-                        : "text-village-muted hover:text-village-text hover:bg-slate-800/60"
+                        : "text-village-muted hover:text-village-text hover:bg-village-hover"
                     }`}
                   >
                     <FileText className="w-4 h-4" /> Audit Log

@@ -14,10 +14,10 @@ interface TrendRow {
 }
 
 const metrics = [
-  { key: "chores", label: "Approved chores", color: "bg-sky-400" },
-  { key: "prizes", label: "Approved prize claims", color: "bg-emerald-400" },
-  { key: "starsEarned", label: "Stars earned from chores", color: "bg-violet-400" },
-  { key: "starsSpent", label: "Stars spent on approved prizes", color: "bg-village-primary" },
+  { key: "chores", label: "Approved chores", color: "bg-village-primary" },
+  { key: "prizes", label: "Approved prize claims", color: "bg-village-success" },
+  { key: "starsEarned", label: "Stars earned from chores", color: "bg-village-focus" },
+  { key: "starsSpent", label: "Stars spent on approved prizes", color: "bg-village-star" },
 ] as const;
 
 export function FamilyTrends({ profiles }: { profiles: ChildProfile[] }) {

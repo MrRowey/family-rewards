@@ -43,7 +43,7 @@ export function EditChore({ task, onUpdated }: { task: TaskItem; onUpdated: () =
         <output className="block text-sm text-village-danger">{error}</output>
         <div className="flex gap-3">
           <button type="button" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-village-hover" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-village-primary">{saving ? "Saving..." : "Save Changes"}</button>
+          <button type="submit" disabled={saving} className="min-h-11 flex-1 rounded-lg bg-village-primary text-village-on-primary hover:bg-village-primary-hover">{saving ? "Saving..." : "Save Changes"}</button>
         </div>
       </form>
     </dialog>
