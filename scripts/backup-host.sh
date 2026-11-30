@@ -18,12 +18,23 @@ running=$("${compose[@]}" ps --status running --services)
 grep -qx app <<< "$running" && grep -qx postgres <<< "$running" || { echo "Healthy running installation required" >&2; exit 1; }
 if grep -Eq '^(migrate|uploads_permissions)$' <<< "$running"; then echo "Maintenance running" >&2; exit 1; fi
 mkdir -m 700 -- "$destination"
+app_id=$("${compose[@]}" ps -q app)
+[[ "$app_id" =~ ^[a-f0-9]{64}$ ]] || { echo "Expected one running app container" >&2; exit 1; }
+# Resume only the existing app; Compose start can also rerun migration dependencies.
+resume_app() {
+  docker start "$app_id" >/dev/null || return 1
+  for ((attempt=0; attempt<60; attempt++)); do
+    if [[ $(docker inspect --format '{{.State.Health.Status}}' "$app_id") == healthy ]]; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
 resume=0
 cleanup() {
   status=$?
   trap - EXIT
   if [[ "$resume" == 1 ]]; then
-    if ! "${compose[@]}" start app; then status=1; echo "Application restart failed; inspect installation" >&2; fi
+    if ! resume_app; then status=1; echo "Application restart failed; inspect installation" >&2; fi
   fi
   if [[ "$status" != 0 ]]; then echo "Incomplete backup retained; do not restore it" >&2; fi
   exit "$status"
@@ -41,7 +52,7 @@ chmod 600 "$destination/install.env" "$destination/compose.release.yml"
 "${compose[@]}" exec -T postgres pg_restore --list < "$destination/database.dump" >/dev/null
 "${compose[@]}" run --rm --no-deps -T uploads_permissions tar -C /app/uploads -cf - . > "$destination/uploads.tar"
 tar -tf "$destination/uploads.tar" >/dev/null
-"${compose[@]}" start app
+resume_app
 resume=0
 node "$script_dir/backup-manifest.mjs" seal "$destination"
 node "$script_dir/backup-manifest.mjs" verify "$destination"
