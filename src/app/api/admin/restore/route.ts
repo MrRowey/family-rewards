@@ -35,9 +35,10 @@ export async function POST(request: Request) {
   }
 
   const { data, version } = parsed.data.backup;
-  if (version === "3.0") {
+  if ((version === "3.0" || version === "4.0")) {
     const raw = input as { backup?: { data?: Record<string, unknown> } };
     const required = ["avatarUnlocks", "xpLedger", "avatarCurrencyLedger", "avatarMilestones"];
+    if (version === "4.0") required.push("avatarPurchases");
     if (required.some(field => !Array.isArray(raw.backup?.data?.[field]))) {
       return NextResponse.json({ error: "Version 3 backups must include all avatar ledgers and owned cosmetics." }, { status: 400 });
     }
@@ -84,12 +85,13 @@ export async function POST(request: Request) {
       await tx.childBadge.createMany({ data: data.childBadges.map(item => ({
         ...item,
         // Older backups predate one-time notices: avoid replaying historic badges.
-        celebrationSeenAt: version === "3.0" && item.celebrationSeenAt !== undefined
+        celebrationSeenAt: (version === "3.0" || version === "4.0") && item.celebrationSeenAt !== undefined
           ? item.celebrationSeenAt : new Date(),
       })) });
       await tx.avatarUnlock.createMany({ data: data.avatarUnlocks });
       await tx.avatarMilestone.createMany({ data: data.avatarMilestones });
-      if (version === "3.0") {
+      if (version === "4.0") await tx.avatarPurchase.createMany({ data: data.avatarPurchases });
+      if ((version === "3.0" || version === "4.0")) {
         await tx.xpLedger.createMany({ data: data.xpLedger });
         await tx.avatarCurrencyLedger.createMany({ data: data.avatarCurrencyLedger });
       } else {
@@ -112,6 +114,12 @@ export async function POST(request: Request) {
           await tx.familyConfig.update({
             where: { id: current.id },
             data: {
+              ...(data.config.maxDailyTasks !== undefined ? { maxDailyTasks: data.config.maxDailyTasks } : {}),
+              ...(data.config.idleTimeoutSec !== undefined ? { idleTimeoutSec: data.config.idleTimeoutSec } : {}),
+              ...(data.config.largeKioskText !== undefined ? { largeKioskText: data.config.largeKioskText } : {}),
+              ...(data.config.reducedMotion !== undefined ? { reducedMotion: data.config.reducedMotion } : {}),
+              ...(data.config.showPickerStars !== undefined ? { showPickerStars: data.config.showPickerStars } : {}),
+              ...(data.config.soundEffects !== undefined ? { soundEffects: data.config.soundEffects } : {}),
               ...(data.config.xpMinMultiplier !== undefined ? { xpMinMultiplier: data.config.xpMinMultiplier } : {}),
               ...(data.config.xpMaxMultiplier !== undefined ? { xpMaxMultiplier: data.config.xpMaxMultiplier } : {}),
               ...(data.config.coinsPerLevel !== undefined ? { coinsPerLevel: data.config.coinsPerLevel } : {}),

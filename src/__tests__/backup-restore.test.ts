@@ -81,3 +81,13 @@ it("refuses to restore a version-three snapshot with a missing currency ledger",
   expect(response.status).toBe(400);
   expect(transaction).not.toHaveBeenCalled();
 });
+
+it("requires purchase history in version four", async () => {
+  const data = { ...backup.data, avatarUnlocks: [], xpLedger: [], avatarCurrencyLedger: [], avatarMilestones: [] };
+  const missing = await POST(request({ backup: { version: "4.0", data } }));
+  expect(missing.status).toBe(400);
+  const valid = await POST(request({ backup: { version: "4.0", data: { ...data, avatarPurchases: [] } } }));
+  expect(valid.status).toBe(200);
+  expect(await valid.json()).toMatchObject({ summary: { avatarPurchases: 0 } });
+  expect(transaction).not.toHaveBeenCalled();
+});

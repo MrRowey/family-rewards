@@ -4,7 +4,7 @@ const id = z.string().min(1).max(100);
 const date = z.iso.datetime().transform((value) => new Date(value));
 
 export const backupSchema = z.object({
-  version: z.enum(["1.0", "2.0", "3.0"]),
+  version: z.enum(["1.0", "2.0", "3.0", "4.0"]),
   data: z.object({
     config: z.object({
       maxDailyTasks: z.number().int().min(1).max(100).optional(),
@@ -160,6 +160,11 @@ export const backupSchema = z.object({
       debtDelta: z.number().int().min(-2147483647).max(2147483647),
       reason: z.string().max(80),
       createdAt: date.optional(),
+    })).max(100000).default([]),
+    avatarPurchases: z.array(z.object({
+      id, childId: id, theme: z.string().max(80), component: z.string().max(100),
+      variant: z.string().max(100), cost: z.number().int().min(0).max(2147483647),
+      purchasedAt: date, refundedAt: date.nullable(),
     })).max(100000).default([]),
     avatarMilestones: z.array(z.object({
       id, childId: id,

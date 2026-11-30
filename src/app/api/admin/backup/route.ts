@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const [children, tasks, subSteps, rewards, assignments, completions, redemptions, logs, config, rewardAssignments, shopPlans, groupPledges, badges, childBadges, avatarUnlocks, xpLedger, avatarCurrencyLedger, avatarMilestones] =
+    const [children, tasks, subSteps, rewards, assignments, completions, redemptions, logs, config, rewardAssignments, shopPlans, groupPledges, badges, childBadges, avatarUnlocks, xpLedger, avatarCurrencyLedger, avatarMilestones, avatarPurchases] =
       await prisma.$transaction([
         prisma.child.findMany(),
         prisma.task.findMany(),
@@ -23,11 +23,12 @@ export async function GET() {
         prisma.xpLedger.findMany(),
         prisma.avatarCurrencyLedger.findMany(),
         prisma.avatarMilestone.findMany(),
+        prisma.avatarPurchase.findMany(),
       ], { isolationLevel: "RepeatableRead" });
 
     const backup = {
       timestamp: new Date().toISOString(),
-      version: "3.0",
+      version: "4.0",
       data: {
         // Never export the parent authentication credential hash.
         config: config ? { ...config, parentPin: null } : null,
@@ -48,6 +49,7 @@ export async function GET() {
         xpLedger,
         avatarCurrencyLedger,
         avatarMilestones,
+        avatarPurchases,
       },
     };
 
