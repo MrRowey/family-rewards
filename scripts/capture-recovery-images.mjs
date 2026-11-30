@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 const docker = (...args) => execFileSync("docker", args, {encoding:"utf8"}).trim();
 const records = [];
-for (const [service, name] of Object.entries({postgres:"family_rewards_db",app:"family_rewards_app",uploads_permissions:""})) {
+for (const service of ["postgres", "app", "uploads_permissions"]) {
   const ids = docker("compose","--env-file",".env","-f","compose.release.yml","ps","-a","-q",service).split(/\s+/).filter(Boolean);
   if (ids.length !== 1) throw new Error("Expected one container for " + service);
   const ID = docker("inspect","--format","{{.Image}}",ids[0]);
