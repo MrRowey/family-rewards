@@ -14,3 +14,4 @@ jobs:
         with:
           node-version: 24
       - run: node --test scripts/prepare-install.test.mjs
+      - run: bash scripts/test-backup-host.sh
