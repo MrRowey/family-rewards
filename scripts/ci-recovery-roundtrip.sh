@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Disposable GitHub runner only. Never run against a household Docker host.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || { echo "GitHub-hosted runner required"; exit 1; }
+root=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+source_dir="$tmp/source"
+recovered="$tmp/recovered"
+mkdir "$source_dir"
+cleanup() {
+  if [[ -f "$recovered/.env" ]]; then
+    (cd "$recovered" && docker compose --env-file .env -f compose.recovery.yml down -v) || true
+  fi
+  if [[ -f "$source_dir/.env" ]]; then
+    (cd "$source_dir" && docker compose --env-file .env -f compose.release.yml down -v) || true
+  fi
+  docker rm -f lhv-recovery-ci-registry >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+app_build=${APP_IMAGE:?}
+migration_build=${MIGRATION_IMAGE:?}
+unset APP_IMAGE MIGRATION_IMAGE POSTGRES_PASSWORD JWT_SECRET COMPOSE_PROJECT_NAME
+docker run -d --name lhv-recovery-ci-registry -p 127.0.0.1:5000:5000 registry:2
+curl --fail --retry 15 --retry-all-errors http://127.0.0.1:5000/v2/
+for pair in "$app_build family-rewards" "$migration_build family-rewards-migrate"; do
+  read -r image name <<< "$pair"
+  tag="localhost:5000/mrrowey/$name:ci"
+  docker tag "$image" "$tag"
+  docker push "$tag"
+done
+app=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5000/mrrowey/family-rewards:ci | grep '^localhost:5000/mrrowey/family-rewards@sha256:')
+migration=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5000/mrrowey/family-rewards-migrate:ci | grep '^localhost:5000/mrrowey/family-rewards-migrate@sha256:')
+# Only the disposable copy accepts the local registry namespace. Production
+# validation remains unchanged; actual digest pulls and image-ID checks run.
+cp -a "$root/scripts" "$tmp/scripts"
+cp "$root/compose.recovery.yml" "$tmp/compose.recovery.yml"
+sed -i 's/ghcr\\.io/localhost:5000/g' "$tmp/scripts/prepare-install.mjs"
+cp "$root/compose.release.yml" "$source_dir/"
+printf 'COMPOSE_PROJECT_NAME=lhv_recovery_ci_source\nPOSTGRES_PASSWORD=%064d\nJWT_SECRET=%096d\nAPP_IMAGE=%s\nMIGRATION_IMAGE=%s\nCOOKIE_SECURE=false\n' 1 2 "$app" "$migration" > "$source_dir/.env"
+chmod 600 "$source_dir/.env"
+cd "$source_dir"
+compose=(docker compose --env-file .env -f compose.release.yml)
+"${compose[@]}" up -d --wait --wait-timeout 180
+sql() { "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U family_admin -d family_rewards "$@"; }
+sql <<'SQL'
+INSERT INTO "Child" ("id","name","dob","stars","avatarCoins","xp") VALUES ('recovery-child','Recovery fixture','2018-01-01',11,17,150);
+INSERT INTO "AvatarPurchase" ("id","childId","theme","component","variant","cost","purchasedAt") VALUES ('recovery-purchase','recovery-child','bottts','eyes','fixture',8,'2026-01-01');
+INSERT INTO "XpLedger" ("id","childId","sourceKey","delta","stars","minFactor","maxFactor") VALUES ('recovery-xp','recovery-child','fixture',150,25,5,8);
+INSERT INTO "AvatarCurrencyLedger" ("id","childId","sourceKey","delta","reason") VALUES ('recovery-coins','recovery-child','fixture',17,'fixture');
+INSERT INTO "AvatarUnlock" ("id","childId","theme","component","variant","cost") VALUES ('recovery-unlock','recovery-child','bottts','eyes','fixture',8);
+SQL
+"${compose[@]}" run --rm --no-deps -T uploads_permissions sh -ec 'printf "recovery-upload-fixture" > /app/uploads/recovery-fixture.txt; chown 65532:65532 /app/uploads/recovery-fixture.txt'
+query='SELECT row_to_json(c) FROM "Child" c WHERE id = '\''recovery-child'\''; SELECT row_to_json(p) FROM "AvatarPurchase" p; SELECT row_to_json(x) FROM "XpLedger" x; SELECT row_to_json(l) FROM "AvatarCurrencyLedger" l; SELECT row_to_json(u) FROM "AvatarUnlock" u;'
+sql -Atc "$query" > "$tmp/expected"
+bash "$tmp/scripts/backup-host.sh" "$source_dir" "$tmp/backup"
+curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
+# Reject a corrupted archive before creating a recovery directory.
+cp -a "$tmp/backup" "$tmp/corrupt"
+printf corrupt >> "$tmp/corrupt/uploads.tar"
+if bash "$tmp/scripts/restore-host.sh" "$tmp/corrupt" "$tmp/rejected" 3301; then exit 1; fi
+test ! -e "$tmp/rejected"
+bash "$tmp/scripts/restore-host.sh" "$tmp/backup" "$recovered" 3300
+(
+  cd "$recovered"
+  recovery=(docker compose --env-file .env -f compose.recovery.yml)
+  "${recovery[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U family_admin -d family_rewards -Atc "$query" > "$tmp/actual"
+  cmp "$tmp/expected" "$tmp/actual"
+  test "$("${recovery[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
+  "${recovery[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U family_admin -d family_rewards -c 'UPDATE "Child" SET stars=99 WHERE id='\''recovery-child'\'';'
+)
+sql -Atc "$query" > "$tmp/source-after"
+cmp "$tmp/expected" "$tmp/source-after"
+curl --fail http://localhost:3000/api/health
+curl --fail http://127.0.0.1:3300/api/health
+echo "Host backup and isolated recovery round trip passed"
