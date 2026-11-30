@@ -17,3 +17,5 @@ jobs:
       - run: bash scripts/test-backup-host.sh
       - run: node --test scripts/backup-manifest.test.mjs
       - run: node --test scripts/prepare-recovery.test.mjs
+      - run: bash -n scripts/restore-host.sh
+      - run: python3 scripts/test-upload-archive.py

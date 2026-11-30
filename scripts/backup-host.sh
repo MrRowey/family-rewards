@@ -31,7 +31,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-"${compose[@]}" images --format json > "$destination/images.json"
+node "$script_dir/capture-recovery-images.mjs" "$destination/images.json"
 resume=1
 "${compose[@]}" stop app
 cp -- .env "$destination/install.env"

@@ -25,9 +25,9 @@ python3 "$script_dir/check-upload-archive.py" "$backup/uploads.tar"
 # Compare full local image IDs against the captured Compose inventory.
 node "$script_dir/check-recovery-images.mjs" "$backup/images.json" "$destination"
 trap 'echo "Recovery failed; isolated resources retained for inspection. Original installation unchanged." >&2' ERR
-"${compose[@]}" up -d --wait --wait-timeout 120 postgres
+"${compose[@]}" up -d --pull never --wait --wait-timeout 120 postgres
 "${compose[@]}" exec -T postgres sh -ec 'pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$backup/database.dump"
-"${compose[@]}" run --rm --no-deps -T uploads_permissions tar -C /app/uploads -xf - < "$backup/uploads.tar"
-"${compose[@]}" up -d --wait --wait-timeout 180
+"${compose[@]}" run --pull never --rm --no-deps -T uploads_permissions tar -C /app/uploads -xf - < "$backup/uploads.tar"
+"${compose[@]}" up -d --pull never --wait --wait-timeout 180
 curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:$port/api/health" >/dev/null
 echo "Isolated recovery healthy on localhost:$port. Verify household data before switching access."
