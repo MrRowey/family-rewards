@@ -3,6 +3,8 @@
 set -euo pipefail
 umask 077
 [[ $# == 2 ]] || { echo "Usage: backup-host.sh INSTALL_DIR NEW_BACKUP_DIR" >&2; exit 1; }
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+command -v node >/dev/null || { echo "Node.js required" >&2; exit 1; }
 install=$(realpath "$1")
 destination=$(realpath -m "$2")
 [[ -f "$install/.env" && -f "$install/compose.release.yml" ]] || { echo "Release installation required" >&2; exit 1; }
@@ -29,6 +31,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+"${compose[@]}" images --format json > "$destination/images.json"
 resume=1
 "${compose[@]}" stop app
 cp -- .env "$destination/install.env"
@@ -40,4 +43,6 @@ chmod 600 "$destination/install.env" "$destination/compose.release.yml"
 tar -tf "$destination/uploads.tar" >/dev/null
 "${compose[@]}" start app
 resume=0
+node "$script_dir/backup-manifest.mjs" seal "$destination"
+node "$script_dir/backup-manifest.mjs" verify "$destination"
 printf 'Capture complete. Keep this private: %s\n' "$destination"
