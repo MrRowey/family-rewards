@@ -138,3 +138,27 @@ test ! -e "$tmp/interrupted-backup"
 test -f .update-in-progress
 test -z "$("${compose[@]}" ps --status running -q app)"
 echo "Schema migration and interrupted-state refusal passed"
+
+# Actual process termination at the post-backup/pre-migration boundary.
+# Instrument only the disposable copy to make the boundary deterministic.
+rm .update-in-progress
+docker start "$("${compose[@]}" ps -a -q app)"
+curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
+cp "$tmp/scripts/update-host.sh" "$tmp/scripts/interrupted-update.sh"
+python3 - "$tmp/scripts/interrupted-update.sh" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+needle = 'mv -- "$tmp" .env'
+assert s.count(needle) == 1
+p.write_text(s.replace(needle, 'kill -KILL "$BASHPID"\n' + needle))
+PY
+if printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/interrupted-update.sh' '$source_dir' '$tmp/killed-backup' '$tmp/manifest.json' '$checksum'" /dev/null; then exit 1; fi
+test -f .update-in-progress
+test "$(cat .update-in-progress)" = "$tmp/killed-backup"
+test -z "$("${compose[@]}" ps --status running -q app)"
+node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/killed-backup"
+if printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$tmp/killed-retry' '$tmp/manifest.json' '$checksum'" /dev/null; then exit 1; fi
+test ! -e "$tmp/killed-retry"
+echo "Actual updater SIGKILL and retry refusal passed"
