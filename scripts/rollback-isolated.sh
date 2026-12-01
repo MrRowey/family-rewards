@@ -7,9 +7,9 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 install=$(realpath "$1")
 destination=$(realpath -m "$2")
 cd "$install"
-exec 8>.update.lock
+if [[ ! /proc/self/fd/8 -ef .update.lock ]]; then exec 8>.update.lock; fi
 flock -n 8 || { echo "Update still running" >&2; exit 1; }
-exec 9>.backup.lock
+if [[ ! /proc/self/fd/9 -ef .backup.lock ]]; then exec 9>.backup.lock; fi
 flock -n 9 || { echo "Backup still running" >&2; exit 1; }
 [[ -f .update-in-progress && ! -L .update-in-progress ]] || { echo "No interrupted update" >&2; exit 1; }
 IFS= read -r backup < .update-in-progress
@@ -25,6 +25,9 @@ if [[ -n "$app_id" ]]; then
 fi
 migration_id=$("${compose[@]}" ps -a -q migrate)
 if [[ -n "$migration_id" ]]; then docker stop "$migration_id" >/dev/null; fi
-bash "$script_dir/restore-host.sh" "$backup" "$destination" "$3"
+progress() { if [[ -f update-channel/status/status.json ]]; then node "$script_dir/update-progress.mjs" "$install" "$1"; fi; }
+progress rollback-running
+if ! bash "$script_dir/restore-host.sh" "$backup" "$destination" "$3"; then progress recovery-required; exit 1; fi
+progress rollback-ready
 printf '%s isolated rollback healthy: %s\n' "$(date -u +%FT%TZ)" "$destination" >> update.log
 echo "Recovery verified. Original installation remains stopped; administrator cutover required."
