@@ -59,7 +59,8 @@
     "micromatch": "^4.0.8",
     "deepmerge-ts": "^8.0.0",
     "tinypool": "^2.1.2",
-    "effect": "3.22.1"
+    "effect": "3.22.1",
+    "cross-spawn": "7.1.2"
   },
   "allowScripts": {
     "@prisma/client": true,
