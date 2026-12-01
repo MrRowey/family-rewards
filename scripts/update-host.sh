@@ -19,6 +19,7 @@ cd "$install"
 [[ ! -e .update-in-progress ]] || { echo "Unresolved update requires recovery" >&2; exit 1; }
 exec 8>".update.lock"
 flock -n 8 || { echo "Update already running" >&2; exit 1; }
+[[ ! -e .update-in-progress ]] || exit 1
 # Refuse ambient overrides of Compose configuration and release credentials.
 for key in APP_IMAGE MIGRATION_IMAGE COMPOSE_PROJECT_NAME COMPOSE_FILE POSTGRES_PASSWORD POSTGRES_USER POSTGRES_DB JWT_SECRET COOKIE_SECURE; do unset "$key"; done
 compose=(docker compose --env-file .env -f compose.release.yml)
@@ -46,8 +47,9 @@ docker compose --env-file "$tmp" -f compose.release.yml config --quiet
 printf '%s update started; backup: %s\n' "$(date -u +%FT%TZ)" "$backup" >> update.log
 # Never restart an old binary against a potentially migrated database.
 # Marker is durable across interruption; backup helper keeps app stopped on success.
-bash "$script_dir/backup-host.sh" "$install" "$backup" --keep-stopped
 printf '%s\n' "$backup" > .update-in-progress
+sync -f .update-in-progress
+bash "$script_dir/backup-host.sh" "$install" "$backup" --keep-stopped
 node "$script_dir/backup-manifest.mjs" verify "$backup"
 mv -- "$tmp" .env
 if "${compose[@]}" up -d --no-deps --force-recreate migrate && 
