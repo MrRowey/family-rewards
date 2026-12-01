@@ -31,7 +31,7 @@ export function UpdateSettings() {
   }
   return <section aria-labelledby="update-heading" className="space-y-4 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
     <h3 id="update-heading" className="text-lg font-semibold">Software updates</h3>
-    <p role="status" className="text-sm text-village-muted">{message}</p>
+    <output className="block text-sm text-village-muted">{message}</output>
     {status && <div className="space-y-2"><p>Installed: {status.installed}</p><p>Host status: {status.phase}</p>
       {status.available ? <><p>Available: {status.available.version}</p><p className="whitespace-pre-wrap break-words text-sm">{status.available.notes}</p>
         <button type="button" disabled={busy || status.phase !== "idle"} onClick={approve} className="min-h-11 rounded-lg bg-village-primary px-4 text-village-on-primary">Request update</button></> : <p>No staged update.</p>}
