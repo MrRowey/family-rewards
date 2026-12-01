@@ -180,7 +180,9 @@ test "$(curl -s -o /dev/null -w '%{http_code}' -b "$tmp/parent.cookies" -H 'Cont
 printf 'UPDATE\n' | sudo script -q -e -c "bash '$tmp/scripts/consume-update.sh' '$source_dir' '$tmp/approved-backup' '$tmp/manifest.json' '$checksum'" /dev/null
 sudo test ! -e "$source_dir/update-channel/requests/approval.json"
 sudo node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/approved-backup"
-curl --fail -b "$tmp/parent.cookies" "$endpoint" | grep '"phase":"healthy"'
+status_response=$(curl --fail -b "$tmp/parent.cookies" "$endpoint")
+node -e 'const s=JSON.parse(process.argv[1]).status;if(s?.phase!=="healthy"){console.error("Expected readable healthy host status; got",s?.phase??"null");process.exit(1)}' "$status_response"
+echo "Authenticated host approval and healthy status passed"
 printf '%s\n' "$tmp/killed-backup" > .update-in-progress
 sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
