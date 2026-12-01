@@ -1,4 +1,21 @@
 ---
 import ContentPage from '../../layouts/ContentPage.astro';
+import Notice from '../../components/Notice.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import {sitePath} from '../../lib/site';
+const screens=[
+['Family kiosk','Child selection and individual profiles'],
+['Junior layout','A simple child-focused chore experience'],
+['Explorer layout','Chores, rewards and progression'],
+['Teen layout','The older-child experience'],
+['Reward shop','Family-selected rewards and star balances'],
+['Avatar Workshop','Avatar customisation and coin purchases'],
+['Child profile','XP, levels and achievements'],
+['Parent dashboard','Chore approvals and family management']
+];
 ---
-<ContentPage title="Screenshots" description="Application screenshots will be added using fictional family profiles."/>
+<ContentPage title="Screenshots" description="Explore the planned gallery of real application screens from Little Heroes Village.">
+<Notice title="Gallery awaiting capture">Screenshots will be captured from the release candidate using fictional family profiles. No real household data or simulated application screenshots are displayed here.</Notice>
+<section class="landing-section"><SectionHeading eyebrow="Gallery preview" title="What you will be able to see"/><div class="cards landing-features">{screens.map(([title,description])=><article class="panel"><h2>{title}</h2><p>{description}</p><small>Screenshot pending</small></article>)}</div></section>
+<section class="landing-section panel"><h2>Explore the features in the meantime</h2><p>Read about the implemented child and parent experiences on our <a href={sitePath('features')}>features page</a>.</p></section>
+</ContentPage>
