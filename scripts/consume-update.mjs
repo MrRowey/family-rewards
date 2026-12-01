@@ -6,6 +6,11 @@ import { validateManifest } from "./release-manifest.mjs";
 const [installation, backup, manifestPath, trustedChecksum] = process.argv.slice(2);
 if (!trustedChecksum || !process.stdin.isTTY) throw new Error("Interactive host administrator required");
 const root = resolve(installation);
+// Serialize consumers before reading or changing approval state.
+if (process.env.LHV_CONSUMER_LOCK !== "held") {
+  const result = spawnSync("flock", ["-n", join(root, ".consumer.lock"), "env", "LHV_CONSUMER_LOCK=held", process.execPath, ...process.argv.slice(1)], { stdio: "inherit" });
+  process.exit(result.status ?? 1);
+}
 const manifest = validateManifest(readFileSync(manifestPath), trustedChecksum);
 const statusPath = join(root, "update-channel/status/status.json");
 const status = JSON.parse(readFileSync(statusPath, "utf8"));
@@ -24,7 +29,7 @@ function publish(phase, installed = status.installed) {
   writeFileSync(temp, JSON.stringify({ ...status, installed, phase, available: phase === "healthy" ? null : status.available }), { mode: 0o644, flag: "wx" });
   renameSync(temp, statusPath);
 }
-publish("backup");
+// The updater owns phase transitions after interactive approval.
 const result = spawnSync("bash", [new URL("./update-host.sh", import.meta.url).pathname, root, resolve(backup), resolve(manifestPath), trustedChecksum], { stdio: "inherit" });
-if (result.status !== 0) { publish("recovery-required"); process.exitCode = 1; }
+if (result.status !== 0) { process.exitCode = 1; }
 else { publish("healthy", manifest.version); unlinkSync(approvalPath); }
