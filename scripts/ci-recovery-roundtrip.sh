@@ -18,12 +18,12 @@ cleanup() {
   # Discover only randomly named recovery projects created beneath this runner's
   # private temporary directory; never touch host projects outside this fixture.
   for env_file in "$tmp"/*/.env "$tmp"/*/*/.env; do
-    [[ -f "$env_file" ]] || continue
+    sudo test -f "$env_file" || continue
     recovery_dir=${env_file%/.env}
-    [[ -f "$recovery_dir/compose.recovery.yml" ]] || continue
-    project=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file")
+    sudo test -f "$recovery_dir/compose.recovery.yml" || continue
+    project=$(sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file")
     [[ "$project" =~ ^lhv_recovery_[a-f0-9]{24}$ ]] || continue
-    (cd "$recovery_dir" && sudo docker compose --project-name "$project" --env-file .env -f compose.recovery.yml down -v) || true
+    sudo docker compose --project-name "$project" --project-directory "$recovery_dir" --env-file "$env_file" -f "$recovery_dir/compose.recovery.yml" down -v || true
   done
   docker rm -f lhv-recovery-ci-registry >/dev/null 2>&1 || true
   sudo rm -rf "$tmp"
@@ -155,6 +155,7 @@ echo "Schema migration and interrupted-state refusal passed"
 rm .update-in-progress
 docker start "$("${compose[@]}" ps -a -q app)"
 curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
+sql -Atc "$query" > "$tmp/pre-interruption"
 cp "$tmp/scripts/update-host.sh" "$tmp/scripts/interrupted-update.sh"
 python3 - "$tmp/scripts/interrupted-update.sh" <<'PY'
 import sys
@@ -179,13 +180,13 @@ echo "Actual updater SIGKILL and retry refusal passed"
 # untouched, and manual administrative cutover is intentionally required.
 sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir"
 reconciled="$tmp/killed-backup.rollback"
-test -f "$reconciled/.env"
+sudo test -f "$reconciled/.env" || { echo "Missing recovered configuration" >&2; exit 1; }
 test "$(cat .update-in-progress)" = "$tmp/killed-backup"
 node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/killed-backup"
 curl --fail --retry 20 --retry-all-errors http://127.0.0.1:3302/api/health
 reconciled_compose=(sudo docker compose --project-directory "$reconciled" --env-file "$reconciled/.env" -f "$reconciled/compose.recovery.yml")
 "${reconciled_compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U family_admin -d family_rewards -Atc "$query" > "$tmp/reconciled-actual"
-cmp "$tmp/source-after" "$tmp/reconciled-actual"
+cmp "$tmp/pre-interruption" "$tmp/reconciled-actual" || { echo "Recovered database differs from pre-interruption snapshot" >&2; exit 1; }
 test "$("${reconciled_compose[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
 test -z "$("${compose[@]}" ps --status running -q app)"
 source_app=$("${compose[@]}" ps -a -q app)
@@ -198,7 +199,7 @@ if sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir"; then
   exit 1
 fi
 curl --fail http://127.0.0.1:3302/api/health
-test -f "$reconciled/.env"
+sudo test -f "$reconciled/.env" || { echo "Missing recovered configuration" >&2; exit 1; }
 test -f .update-in-progress
 "${reconciled_compose[@]}" down -v
 echo "Actual SIGKILL reconciliation, integrity and duplicate refusal passed"
@@ -226,6 +227,7 @@ echo "Authenticated host approval and healthy status passed"
 printf '%s\n' "$tmp/killed-backup" > .update-in-progress
 sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
+sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir" 2>/dev/null && { echo "Duplicate recovery unexpectedly succeeded" >&2; exit 1; }
 echo "Native update channel mount and reconciliation checks passed"
 
 # Native failure injection: preserve the source and restore the last verified
@@ -254,6 +256,7 @@ for failure in migration health; do
   if printf 'UPDATE\n' | sudo script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$context/backup' '$manifest' '$digest'" /dev/null; then echo "Expected failed update"; exit 1; fi
   sudo test -f "$source_dir/.update-in-progress"
   curl --fail http://127.0.0.1:3302/api/health
+  sudo node -e 'const s=JSON.parse(require("node:fs").readFileSync(process.argv[1]));if(s.phase!=="rollback-ready")throw Error("Expected rollback-ready, got "+s.phase)' "$source_dir/update-channel/status/status.json"
   rollback="$context/backup.rollback"
   recovery=(sudo docker compose --project-directory "$rollback" --env-file "$rollback/.env" -f "$rollback/compose.recovery.yml")
   test "$("${recovery[@]}" exec -T postgres psql -U family_admin -d family_rewards -Atc 'SELECT stars FROM "Child" WHERE id = '\''recovery-child'\''')" = 11
