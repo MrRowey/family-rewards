@@ -162,3 +162,15 @@ node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/killed-backup"
 if printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$tmp/killed-retry' '$tmp/manifest.json' '$checksum'" /dev/null; then exit 1; fi
 test ! -e "$tmp/killed-retry"
 echo "Actual updater SIGKILL and retry refusal passed"
+
+# Exercise the actual channel mounts and host reconciliation on native Docker.
+rm .update-in-progress
+sudo bash "$tmp/scripts/setup-update-channel.sh" "$source_dir"
+sudo node "$tmp/scripts/stage-update.mjs" "$source_dir/update-channel/status" 26.12.0 "$tmp/manifest.json" "$checksum"
+channel=(docker compose --env-file .env -f compose.release.yml -f compose.updates.yml)
+"${channel[@]}" exec -T app /nodejs/bin/node -e 'const fs=require("node:fs");const s=JSON.parse(fs.readFileSync("/run/lhv-status/status.json"));if(!s.available)process.exit(1);try{fs.writeFileSync("/run/lhv-status/status.json","bad");process.exit(2)}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}fs.writeFileSync("/run/lhv-requests/approval.json",JSON.stringify({checksum:s.available.checksum,requestedAt:new Date().toISOString()}),{flag:"wx",mode:0o600})'
+printf '%s\n' "$tmp/killed-backup" > .update-in-progress
+sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
+"${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
+sudo rm -rf "$source_dir/update-channel"
+echo "Native update channel mount and reconciliation checks passed"
