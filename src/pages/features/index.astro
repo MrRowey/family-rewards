@@ -1,4 +1,33 @@
 ---
 import ContentPage from '../../layouts/ContentPage.astro';
+import FeatureCard from '../../components/FeatureCard.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import ButtonLink from '../../components/ButtonLink.astro';
+import Notice from '../../components/Notice.astro';
+import {sitePath} from '../../lib/site';
+const child=[
+{title:'Everyday chores',symbol:'✓',tone:'teal',description:'See assigned chores and submit completed tasks for parent approval.'},
+{title:'Star rewards',symbol:'★',tone:'apricot',description:'Collect stars from approved chores and redeem them for family-selected rewards.'},
+{title:'Avatar Workshop',symbol:'✦',tone:'rose',description:'Personalise your avatar and unlock customisation options with avatar coins.'},
+{title:'Growing together',symbol:'↗',tone:'lime',description:'Earn XP, progress through levels and celebrate achievements.'},
+{title:'Age-appropriate layouts',symbol:'☺',tone:'teal',description:'Junior, Explorer and Teen kiosk layouts provide different experiences as children grow.'}
+] as const;
+const parent=[
+{title:'Chore management',symbol:'✓',tone:'teal',description:'Create, schedule and assign chores, then review submitted completions.'},
+{title:'Family reward shop',symbol:'★',tone:'apricot',description:'Choose rewards, manage their star prices and add reward photos.'},
+{title:'Child profiles',symbol:'☺',tone:'rose',description:'Manage individual child profiles, kiosk layouts and progression settings.'},
+{title:'Parent controls',symbol:'⚙',tone:'lime',description:'Use the PIN-protected dashboard to manage household routines and review activity.'}
+] as const;
+const hosting=[
+{title:'Self-hosted',symbol:'⌂',tone:'teal',description:'Run the application and PostgreSQL on a compatible Docker host under your control.'},
+{title:'Backup and recovery',symbol:'↺',tone:'apricot',description:'Host-level tools capture database and uploaded files, verify backup integrity and restore to an isolated installation.'},
+{title:'Controlled updates',symbol:'↑',tone:'rose',description:'Review staged updates in the parent dashboard; an administrator explicitly authorises host-side execution.'}
+] as const;
 ---
-<ContentPage title="Features" description="Explore the planned showcase for chores, star rewards, avatars, progression and parent controls."/>
+<ContentPage title="Features" description="Discover the child kiosk, parent dashboard and self-hosted tools implemented for the upcoming 26.12.0 release.">
+<section class="landing-section"><SectionHeading eyebrow="For little heroes" title="Make everyday progress visible"/><div class="cards landing-features">{child.map(feature=><FeatureCard {...feature}/>)}</div></section>
+<section class="landing-section"><SectionHeading eyebrow="For parents" title="Build routines that suit your family"/><div class="cards landing-features">{parent.map(feature=><FeatureCard {...feature}/>)}</div></section>
+<section class="landing-section"><SectionHeading eyebrow="For self-hosters" title="Your installation, your responsibility"/><div class="cards landing-features">{hosting.map(feature=><FeatureCard {...feature}/>)}</div></section>
+<Notice title="Pre-release 26.12.0">These capabilities are implemented in the release branch. Final physical installation and household acceptance remain pending. Backups and updates require administrator involvement; automatic scheduling and unattended recovery promotion are not advertised.</Notice>
+<section class="landing-section final-cta"><h2>Ready to explore?</h2><p>Learn about self-hosting and follow the release journey.</p><div class="landing-actions"><ButtonLink href={sitePath('installation')}>Installation</ButtonLink><ButtonLink href={sitePath('roadmap')} variant="secondary">Roadmap</ButtonLink></div></section>
+</ContentPage>
