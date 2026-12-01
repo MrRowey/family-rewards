@@ -12,7 +12,7 @@ cleanup() {
     (cd "$recovered" && docker compose --env-file .env -f compose.recovery.yml down -v) || true
   fi
   if [[ -f "$source_dir/.env" ]]; then
-    (cd "$source_dir" && docker compose --env-file .env -f compose.release.yml down -v) || true
+    (cd "$source_dir" && sudo docker compose --env-file .env -f compose.release.yml down -v) || true
   fi
   docker rm -f lhv-recovery-ci-registry >/dev/null 2>&1 || true
   sudo rm -rf "$tmp"
@@ -167,7 +167,7 @@ echo "Actual updater SIGKILL and retry refusal passed"
 rm .update-in-progress
 sudo bash "$tmp/scripts/setup-update-channel.sh" "$source_dir"
 sudo node "$tmp/scripts/stage-update.mjs" "$source_dir/update-channel/status" 26.12.0 "$tmp/manifest.json" "$checksum"
-channel=(docker compose --env-file .env -f compose.release.yml -f compose.updates.yml)
+channel=(sudo docker compose --env-file .env -f compose.release.yml -f compose.updates.yml)
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const fs=require("node:fs");const s=JSON.parse(fs.readFileSync("/run/lhv-status/status.json"));if(!s.available)process.exit(1);try{fs.writeFileSync("/run/lhv-status/status.json","bad");process.exit(2)}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}'
 curl --fail -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/setup
 curl --fail -c "$tmp/parent.cookies" -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/auth/verify-pin
