@@ -33,6 +33,9 @@ export function UpdateSettings() {
     <h3 id="update-heading" className="text-lg font-semibold">Software updates</h3>
     <output className="block text-sm text-village-muted">{message}</output>
     {status && <div className="space-y-2"><p>Installed: {status.installed}</p><p>Host status: {status.phase}</p>
+      {status.phase === "rollback-running" && <p>Recovering the previous version in an isolated installation. Do not restart the original application.</p>}
+      {status.phase === "rollback-ready" && <p>Recovery is healthy on the host at localhost:3302. Ask the host administrator to verify household data and arrange cutover. The original installation must remain stopped.</p>}
+      {status.phase === "recovery-required" && <p>Update interrupted or recovery failed. Contact the host administrator. Do not restart the original application or request another update.</p>}
       {status.available ? <><p>Available: {status.available.version}</p><p className="whitespace-pre-wrap break-words text-sm">{status.available.notes}</p>
         <button type="button" disabled={busy || status.phase !== "idle"} onClick={approve} className="min-h-11 rounded-lg bg-village-primary px-4 text-village-on-primary">Request update</button></> : <p>No staged update.</p>}
     </div>}
