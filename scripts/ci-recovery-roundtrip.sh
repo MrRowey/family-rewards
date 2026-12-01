@@ -97,7 +97,16 @@ curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
 for pair in "$app_build family-rewards" "$migration_build family-rewards-migrate"; do
   read -r image name <<< "$pair"
   tag="localhost:5000/mrrowey/$name:next"
-  printf 'FROM %s\nLABEL org.opencontainers.image.version="26.12.1" org.opencontainers.image.revision="%s"\n' "$image" "$GITHUB_SHA" | docker build -t "$tag" -
+  build_context="$tmp/next-$name"
+  mkdir "$build_context"
+  printf 'FROM %s\nLABEL org.opencontainers.image.version="26.12.1" org.opencontainers.image.revision="%s"\n' "$image" "$GITHUB_SHA" > "$build_context/Dockerfile"
+  if [[ "$name" == family-rewards-migrate ]]; then
+    cat > "$build_context/migration.sql" <<'SQL'
+ALTER TABLE "Child" ADD COLUMN "ciUpgradeMarker" TEXT NOT NULL DEFAULT 'preserved';
+SQL
+    printf 'COPY --chown=node:node migration.sql /app/prisma/migrations/20990101000000_ci_upgrade/migration.sql\n' >> "$build_context/Dockerfile"
+  fi
+  docker build -t "$tag" "$build_context"
   docker push "$tag"
 done
 next_app=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5000/mrrowey/family-rewards:next | grep '^localhost:5000/mrrowey/family-rewards@sha256:')
@@ -114,3 +123,18 @@ test "$(sql -Atc 'SELECT stars FROM "Child" WHERE id = '\''recovery-child'\''')"
 test "$("${compose[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
 curl --fail http://localhost:3000/api/health
 echo "Digest-to-digest host updater integration passed"
+
+# Prove an actual schema migration ran and preserved existing data.
+test "$(sql -Atc 'SELECT "ciUpgradeMarker" FROM "Child" WHERE id = '\''recovery-child'\''')" = preserved
+test "$(sql -Atc 'SELECT count(*) FROM "_prisma_migrations" WHERE migration_name = '\''20990101000000_ci_upgrade'\'' AND finished_at IS NOT NULL')" = 1
+# Simulate an interrupted maintenance transaction using the durable marker
+# and stopped app, then verify a second updater and ordinary backup refuse.
+printf '%s\n' "$tmp/full-update-backup" > .update-in-progress
+"${compose[@]}" stop app
+if printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$tmp/retry-backup' '$tmp/manifest.json' '$checksum'" /dev/null; then exit 1; fi
+if bash "$tmp/scripts/backup-host.sh" "$source_dir" "$tmp/interrupted-backup"; then exit 1; fi
+test ! -e "$tmp/retry-backup"
+test ! -e "$tmp/interrupted-backup"
+test -f .update-in-progress
+test -z "$("${compose[@]}" ps --status running -q app)"
+echo "Schema migration and interrupted-state refusal passed"
