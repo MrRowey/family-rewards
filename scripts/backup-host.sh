@@ -31,6 +31,7 @@ app_id=$("${compose[@]}" ps -q app)
 [[ "$app_id" =~ ^[a-f0-9]{64}$ ]] || { echo "Expected one running app container" >&2; exit 1; }
 # Resume only the existing app; Compose start can also rerun migration dependencies.
 resume_app() {
+  if [[ "$keep_stopped" == 1 ]]; then docker update --restart=always "$app_id" >/dev/null || return 1; fi
   docker start "$app_id" >/dev/null || return 1
   for ((attempt=0; attempt<60; attempt++)); do
     if [[ $(docker inspect --format '{{.State.Health.Status}}' "$app_id") == healthy ]]; then return 0; fi
@@ -53,6 +54,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 node "$script_dir/capture-recovery-images.mjs" "$destination/images.json"
 resume=1
+if [[ "$keep_stopped" == 1 ]]; then docker update --restart=no "$app_id" >/dev/null; fi
 "${compose[@]}" stop app
 cp -- .env "$destination/install.env"
 cp -- compose.release.yml "$destination/compose.release.yml"
