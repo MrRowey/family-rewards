@@ -1,5 +1,6 @@
 "use client";
 
+import { UpdateSettings } from "./UpdateSettings";
 import { RestoreBackup } from "./RestoreBackup";
 import { FamilyTrends } from "./FamilyTrends";
 import { useState } from "react";
@@ -59,6 +60,8 @@ export function AdminInfoSections({ activeMenu, householdChildren, tasks, redemp
           )}
 
           {activeMenu === "admin_analytics" && <FamilyTrends profiles={householdChildren} />}
+
+          {activeMenu === "admin_settings" && <UpdateSettings />}
 
           {activeMenu === "admin_settings" && (
             <section aria-labelledby="backup-settings-heading" className="space-y-4 rounded-xl border border-village-border bg-village-card p-5 sm:p-6">
