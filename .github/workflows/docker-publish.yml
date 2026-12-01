@@ -102,4 +102,16 @@ jobs:
           APP_DIGEST: ${{ steps.app.outputs.digest }}
           MIGRATION_DIGEST: ${{ steps.migration.outputs.digest }}
         run: |
+          node -e 'const fs=require("node:fs");fs.writeFileSync("release-manifest.json",JSON.stringify({version:process.env.GITHUB_REF_NAME,revision:process.env.GITHUB_SHA,app:"ghcr.io/mrrowey/family-rewards@"+process.env.APP_DIGEST,migration:"ghcr.io/mrrowey/family-rewards-migrate@"+process.env.MIGRATION_DIGEST})+"\n")'
+          sha256sum release-manifest.json | tee release-manifest.sha256
+          cat release-manifest.sha256 >> "$GITHUB_STEP_SUMMARY"
           printf 'APP_IMAGE=ghcr.io/mrrowey/family-rewards@%s\nMIGRATION_IMAGE=ghcr.io/mrrowey/family-rewards-migrate@%s\n' "$APP_DIGEST" "$MIGRATION_DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-manifest
+          path: |
+            release-manifest.json
+            release-manifest.sha256
+          if-no-files-found: error
