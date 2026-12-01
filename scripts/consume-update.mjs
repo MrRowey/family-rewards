@@ -1,4 +1,4 @@
-import { readFileSync, openSync, closeSync, fstatSync, constants, unlinkSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync, openSync, closeSync, fstatSync, constants, unlinkSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { validateManifest } from "./release-manifest.mjs";
@@ -8,7 +8,7 @@ const [installation, backup, manifestPath, trustedChecksum] = process.argv.slice
 if (!trustedChecksum || !process.stdin.isTTY) throw new Error("Interactive host administrator required");
 const root = resolve(installation);
 // Invoked only by the host wrapper; updater independently serializes execution.
-if (!locked) throw new Error("Use consume-update.sh");
+if (!locked || fstatSync(7).ino !== fstatSync(openSync(join(root, ".consumer.lock"), constants.O_RDONLY | constants.O_NOFOLLOW)).ino || spawnSync("flock", ["-n", "7"], { stdio: ["ignore", "ignore", "ignore", "ignore", "ignore", "ignore", "ignore", 7] }).status !== 0) throw new Error("Use consume-update.sh with inherited lock");
 const manifest = validateManifest(readFileSync(manifestPath), trustedChecksum);
 const statusPath = join(root, "update-channel/status/status.json");
 const status = JSON.parse(readFileSync(statusPath, "utf8"));
