@@ -23,6 +23,12 @@ flock -n 8 || { echo "Update already running" >&2; exit 1; }
 # Refuse ambient overrides of Compose configuration and release credentials.
 for key in APP_IMAGE MIGRATION_IMAGE COMPOSE_PROJECT_NAME COMPOSE_FILE POSTGRES_PASSWORD POSTGRES_USER POSTGRES_DB JWT_SECRET COOKIE_SECURE; do unset "$key"; done
 compose=(docker compose --env-file .env -f compose.release.yml)
+[[ ! -f compose.updates.yml ]] || compose+=(-f compose.updates.yml)
+progress() {
+  if [[ -f update-channel/status/status.json ]]; then
+    node "$script_dir/update-progress.mjs" "$install" "$1" "${2:-}"
+  fi
+}
 [[ -t 0 ]] || { echo "Interactive administrator approval required" >&2; exit 1; }
 printf 'Update to %s and %s? Type UPDATE: ' "$app" "$migration"
 read -r approval
@@ -49,18 +55,23 @@ printf '%s update started; backup: %s\n' "$(date -u +%FT%TZ)" "$backup" >> updat
 # Marker is durable across interruption; backup helper keeps app stopped on success.
 printf '%s\n' "$backup" > .update-in-progress
 sync -f .update-in-progress
+progress backup
 bash "$script_dir/backup-host.sh" "$install" "$backup" --keep-stopped
 node "$script_dir/backup-manifest.mjs" verify "$backup"
 mv -- "$tmp" .env
+progress migration
 if "${compose[@]}" up -d --no-deps --force-recreate migrate && 
    migration_id=$("${compose[@]}" ps -a -q migrate) &&
    [[ $(docker wait "$migration_id") == 0 ]] &&
+   progress starting &&
    "${compose[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 180 app &&
    curl --fail --silent --show-error http://localhost:3000/api/health; then
+  progress healthy "$version"
   rm -- .update-in-progress
   printf '\n%s update healthy\n' "$(date -u +%FT%TZ)" >> update.log
 else
   "${compose[@]}" stop app || true
+  progress recovery-required || true
   printf '%s update failed; recovery required from %s\n' "$(date -u +%FT%TZ)" "$backup" >> update.log
   echo "Update failed. Application stopped; use isolated recovery from verified backup." >&2
   exit 1
