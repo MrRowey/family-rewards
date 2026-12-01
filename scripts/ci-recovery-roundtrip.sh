@@ -186,5 +186,43 @@ echo "Authenticated host approval and healthy status passed"
 printf '%s\n' "$tmp/killed-backup" > .update-in-progress
 sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
-sudo rm -rf "$source_dir/update-channel"
 echo "Native update channel mount and reconciliation checks passed"
+
+# Native failure injection: preserve the source and restore the last verified
+# version into a fresh project after each failure.
+sudo rm .update-in-progress
+for failure in migration health; do
+  context="$tmp/failure-$failure"
+  mkdir "$context"
+  if [[ "$failure" == migration ]]; then
+    base="$next_migration"
+    name=family-rewards-migrate
+  else
+    base="$next_app"
+    name=family-rewards
+  fi
+  tag="localhost:5000/mrrowey/$name:failure-$failure"
+  printf 'FROM %s\nLABEL org.opencontainers.image.version="26.12.1" org.opencontainers.image.revision="%s"\nENTRYPOINT ["/nonexistent-ci-failure"]\n' "$base" "$GITHUB_SHA" > "$context/Dockerfile"
+  docker build -t "$tag" "$context"
+  docker push "$tag"
+  bad=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | grep "^localhost:5000/mrrowey/$name@sha256:")
+  a="$next_app"; m="$next_migration"
+  if [[ "$failure" == migration ]]; then m="$bad"; else a="$bad"; fi
+  manifest="$context/manifest.json"
+  node -e 'require("node:fs").writeFileSync(process.argv[1],JSON.stringify({version:"26.12.1",revision:process.env.GITHUB_SHA,app:process.argv[2],migration:process.argv[3]}))' "$manifest" "$a" "$m"
+  digest=$(sha256sum "$manifest" | cut -d' ' -f1)
+  if printf 'UPDATE\n' | sudo script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$context/backup' '$manifest' '$digest'" /dev/null; then echo "Expected failed update"; exit 1; fi
+  sudo test -f "$source_dir/.update-in-progress"
+  curl --fail http://127.0.0.1:3302/api/health
+  rollback="$context/backup.rollback"
+  recovery=(sudo docker compose --project-directory "$rollback" --env-file "$rollback/.env" -f "$rollback/compose.recovery.yml")
+  test "$("${recovery[@]}" exec -T postgres psql -U family_admin -d family_rewards -Atc 'SELECT stars FROM "Child" WHERE id = '\''recovery-child'\''')" = 11
+  test "$("${recovery[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
+  "${recovery[@]}" down -v
+  test -z "$("${channel[@]}" ps --status running -q app)"
+  # Reset only the disposable CI fixture between injected failures.
+  sudo cp "$context/backup/install.env" .env
+  sudo rm .update-in-progress
+  "${channel[@]}" up -d --force-recreate --wait
+done
+echo "Native migration and application failure rollback passed"
