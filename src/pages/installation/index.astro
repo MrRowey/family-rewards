@@ -1,4 +1,21 @@
 ---
 import ContentPage from '../../layouts/ContentPage.astro';
+import FeatureCard from '../../components/FeatureCard.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import Notice from '../../components/Notice.astro';
+import ButtonLink from '../../components/ButtonLink.astro';
+const guide='https://github.com/MrRowey/family-rewards/blob/9be1441d63e3c183a6f8833f060173227611019e/docs/26.12.0-administrator-guide.md';
+const platforms=[
+{title:'Linux computer or server',symbol:'⌂',tone:'teal',description:'Use a dedicated 64-bit Linux host (AMD64 or ARM64) with Docker Engine and Compose v2.'},
+{title:'Raspberry Pi',symbol:'✦',tone:'rose',description:'Use a 64-bit operating system and preferably SSD storage. Native ARM64 CI has passed; physical Pi acceptance is pending.'},
+{title:'Proxmox',symbol:'▣',tone:'lime',description:'Use a dedicated Debian 12/13 Linux VM or compatible unprivileged LXC with nesting and keyctl. Run installation inside the guest, not the hypervisor.'},
+{title:'Windows computer',symbol:'▦',tone:'apricot',description:'Use a dedicated Linux VM for the release host scripts. Native Windows and WSL2 installation and recovery are not validated.'}
+] as const;
 ---
-<ContentPage title="Installation" description="Verified Docker and self-hosting instructions will be added before release."/>
+<ContentPage title="Installation" description="Prepare your own Little Heroes Village installation for the upcoming 26.12.0 release.">
+<Notice title="Not yet released">Official release images have not been published. These are preparation instructions, not a live download or an invitation to install unverified development images.</Notice>
+<section class="landing-section"><SectionHeading eyebrow="Choose your host" title="Where can I run it?"/><div class="cards landing-features">{platforms.map(feature=><FeatureCard {...feature}/>)}</div></section>
+<section class="landing-section panel"><h2>Recommended starting resources</h2><ul><li>2 CPU cores, 4 GB RAM and 16 GB disk, plus space for uploads and backups.</li><li>64-bit Linux, Node.js 24, Docker Engine and Compose v2.</li><li>Bash, util-linux flock, GNU coreutils, tar, Python 3 and curl.</li><li>Administrator access and a trusted local network.</li></ul><p>These are starting recommendations, not measured minimum requirements.</p></section>
+<section class="landing-section"><SectionHeading eyebrow="Getting started" title="Your first installation"/><ol class="steps-grid"><li class="panel"><h3>Prepare the host</h3><p>Check Docker, disk space and port 3000. Preserve existing containers and volumes.</p></li><li class="panel"><h3>Install the approved release</h3><p>Once published, obtain trusted release scripts and both verified image digests. Follow the administrator guide for a fresh installation.</p></li><li class="panel"><h3>Set up your family</h3><p>Check application health, open the local address on a trusted network, set the parent PIN and create a child profile.</p></li></ol></section>
+<section class="landing-section panel"><h2>Keep your installation safe</h2><p>Restrict port 3000 to trusted LAN clients. HTTP is unencrypted; do not forward it to the internet. Keep verified, encrypted offsite backups and review HTTPS and remote access separately. Updates require administrator involvement.</p><ButtonLink href={guide}>Read the administrator guide</ButtonLink></section>
+</ContentPage>
