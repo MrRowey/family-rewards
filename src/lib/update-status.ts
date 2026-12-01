@@ -9,7 +9,7 @@ export const hostStatusSchema = z.object({
     checksum: z.string().regex(/^[a-f0-9]{64}$/),
     notes: z.string().max(8000),
   }).strict().nullable(),
-  phase: z.enum(["idle", "backup", "migration", "starting", "healthy", "recovery-required"]),
+  phase: z.enum(["idle", "backup", "migration", "starting", "healthy", "rollback-running", "rollback-ready", "recovery-required"]),
 }).strict();
 
 export function matchesApproval(expected: string, supplied: string) {
