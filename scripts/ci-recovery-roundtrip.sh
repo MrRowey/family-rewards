@@ -14,6 +14,17 @@ cleanup() {
   if [[ -f "$source_dir/.env" ]]; then
     (cd "$source_dir" && sudo docker compose --env-file .env -f compose.release.yml down -v) || true
   fi
+  # A failed assertion must not leave isolated CI recovery projects behind.
+  # Discover only randomly named recovery projects created beneath this runner's
+  # private temporary directory; never touch host projects outside this fixture.
+  for env_file in "$tmp"/*/.env "$tmp"/*/*/.env; do
+    [[ -f "$env_file" ]] || continue
+    recovery_dir=${env_file%/.env}
+    [[ -f "$recovery_dir/compose.recovery.yml" ]] || continue
+    project=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file")
+    [[ "$project" =~ ^lhv_recovery_[a-f0-9]{24}$ ]] || continue
+    (cd "$recovery_dir" && sudo docker compose --project-name "$project" --env-file .env -f compose.recovery.yml down -v) || true
+  done
   docker rm -f lhv-recovery-ci-registry >/dev/null 2>&1 || true
   sudo rm -rf "$tmp"
 }
@@ -162,6 +173,35 @@ node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/killed-backup"
 if printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$tmp/killed-retry' '$tmp/manifest.json' '$checksum'" /dev/null; then exit 1; fi
 test ! -e "$tmp/killed-retry"
 echo "Actual updater SIGKILL and retry refusal passed"
+
+# Reconcile the real SIGKILL state into an isolated recovery installation.
+# Work only on this disposable runner: the original volumes and marker remain
+# untouched, and manual administrative cutover is intentionally required.
+sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir"
+reconciled="$tmp/killed-backup.rollback"
+test -f "$reconciled/.env"
+test "$(cat .update-in-progress)" = "$tmp/killed-backup"
+node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/killed-backup"
+curl --fail --retry 20 --retry-all-errors http://127.0.0.1:3302/api/health
+reconciled_compose=(sudo docker compose --project-directory "$reconciled" --env-file "$reconciled/.env" -f "$reconciled/compose.recovery.yml")
+"${reconciled_compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U family_admin -d family_rewards -Atc "$query" > "$tmp/reconciled-actual"
+cmp "$tmp/source-after" "$tmp/reconciled-actual"
+test "$("${reconciled_compose[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
+test -z "$("${compose[@]}" ps --status running -q app)"
+source_app=$("${compose[@]}" ps -a -q app)
+test -n "$source_app"
+test "$(docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' "$source_app")" = no
+test -f .update-in-progress
+# An existing isolated recovery must never be overwritten on retry.
+if sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir"; then
+  echo "Duplicate interrupted recovery unexpectedly succeeded" >&2
+  exit 1
+fi
+curl --fail http://127.0.0.1:3302/api/health
+test -f "$reconciled/.env"
+test -f .update-in-progress
+"${reconciled_compose[@]}" down -v
+echo "Actual SIGKILL reconciliation, integrity and duplicate refusal passed"
 
 # Exercise the actual channel mounts and host reconciliation on native Docker.
 rm .update-in-progress
