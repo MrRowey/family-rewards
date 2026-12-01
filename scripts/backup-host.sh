@@ -15,13 +15,13 @@ keep_stopped=0
 if [[ ${3:-} == --keep-stopped ]]; then
   keep_stopped=1
   # Inherited lock must refer to this installation's lock inode.
-  [[ /proc/$/fd/9 -ef "$install/.backup.lock" ]] || exit 1
+  [[ /proc/self/fd/9 -ef "$install/.backup.lock" ]] || exit 1
   flock -n 9 || exit 1
 else
   exec 9>"$install/.backup.lock"
   flock -n 9 || { echo "Backup already running" >&2; exit 1; }
 fi
-[[ ! -e .update-in-progress ]] || { echo "Unresolved update requires recovery" >&2; exit 1; }
+[[ "$keep_stopped" == 1 || ! -e .update-in-progress ]] || { echo "Unresolved update requires recovery" >&2; exit 1; }
 "${compose[@]}" config --quiet
 running=$("${compose[@]}" ps --status running --services)
 grep -qx app <<< "$running" && grep -qx postgres <<< "$running" || { echo "Healthy running installation required" >&2; exit 1; }
