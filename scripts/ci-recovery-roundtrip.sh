@@ -74,3 +74,18 @@ cmp "$tmp/expected" "$tmp/source-after"
 curl --fail http://localhost:3000/api/health
 curl --fail http://127.0.0.1:3300/api/health
 echo "Host backup and isolated recovery round trip passed"
+
+# Exercise the maintenance capture on real Docker volumes, including lock contention.
+exec 9>"$source_dir/.backup.lock"
+flock -n 9
+if bash "$tmp/scripts/backup-host.sh" "$source_dir" "$tmp/concurrent"; then exit 1; fi
+test ! -e "$tmp/concurrent"
+bash "$tmp/scripts/backup-host.sh" "$source_dir" "$tmp/update-backup" --keep-stopped
+test -z "$("${compose[@]}" ps --status running -q app)"
+node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/update-backup"
+sql -Atc "$query" > "$tmp/maintenance-after"
+cmp "$tmp/source-after" "$tmp/maintenance-after"
+flock -u 9
+node --test "$root/scripts/release-manifest.test.mjs"
+bash -n "$root/scripts/update-host.sh"
+echo "Maintenance capture and manifest checks passed"
