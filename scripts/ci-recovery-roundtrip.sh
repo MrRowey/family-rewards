@@ -89,3 +89,28 @@ flock -u 9
 node --test "$root/scripts/release-manifest.test.mjs"
 bash -n "$root/scripts/update-host.sh"
 echo "Maintenance capture and manifest checks passed"
+
+# Resume the maintenance fixture, then exercise the actual updater with a
+# distinct labelled image pair in the disposable registry.
+docker start "$("${compose[@]}" ps -a -q app)"
+curl --fail --retry 20 --retry-all-errors http://localhost:3000/api/health
+for pair in "$app_build family-rewards" "$migration_build family-rewards-migrate"; do
+  read -r image name <<< "$pair"
+  tag="localhost:5000/mrrowey/$name:next"
+  printf 'FROM %s\nLABEL org.opencontainers.image.version="26.12.1" org.opencontainers.image.revision="%s"\n' "$image" "$GITHUB_SHA" | docker build -t "$tag" -
+  docker push "$tag"
+done
+next_app=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5000/mrrowey/family-rewards:next | grep '^localhost:5000/mrrowey/family-rewards@sha256:')
+next_migration=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' localhost:5000/mrrowey/family-rewards-migrate:next | grep '^localhost:5000/mrrowey/family-rewards-migrate@sha256:')
+sed -i 's/ghcr\\.io/localhost:5000/g' "$tmp/scripts/update-host.sh"
+node -e 'require("node:fs").writeFileSync(process.argv[1],JSON.stringify({version:"26.12.1",revision:process.env.GITHUB_SHA,app:process.argv[2],migration:process.argv[3]}))' "$tmp/manifest.json" "$next_app" "$next_migration"
+checksum=$(sha256sum "$tmp/manifest.json" | cut -d' ' -f1)
+printf 'UPDATE\n' | script -q -e -c "bash '$tmp/scripts/update-host.sh' '$source_dir' '$tmp/full-update-backup' '$tmp/manifest.json' '$checksum'" /dev/null
+grep -Fx "APP_IMAGE=$next_app" .env
+grep -Fx "MIGRATION_IMAGE=$next_migration" .env
+test ! -e .update-in-progress
+node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/full-update-backup"
+test "$(sql -Atc 'SELECT stars FROM "Child" WHERE id = '\''recovery-child'\''')" = 11
+test "$("${compose[@]}" run --rm --no-deps -T uploads_permissions cat /app/uploads/recovery-fixture.txt)" = recovery-upload-fixture
+curl --fail http://localhost:3000/api/health
+echo "Digest-to-digest host updater integration passed"
