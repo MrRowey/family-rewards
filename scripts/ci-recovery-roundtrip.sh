@@ -227,12 +227,14 @@ echo "Authenticated host approval and healthy status passed"
 printf '%s\n' "$tmp/killed-backup" > .update-in-progress
 sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
-sudo bash "$tmp/scripts/reconcile-update.sh" "$source_dir" 2>/dev/null && { echo "Duplicate recovery unexpectedly succeeded" >&2; exit 1; }
+# Duplicate recovery was already verified against the actual interrupted fixture.
+# This status-only scenario must leave the source application running.
 echo "Native update channel mount and reconciliation checks passed"
 
 # Native failure injection: preserve the source and restore the last verified
 # version into a fresh project after each failure.
 sudo rm .update-in-progress
+curl --fail --silent --show-error http://localhost:3000/api/health
 for failure in migration health; do
   context="$tmp/failure-$failure"
   mkdir "$context"
