@@ -15,7 +15,7 @@ cleanup() {
     (cd "$source_dir" && docker compose --env-file .env -f compose.release.yml down -v) || true
   fi
   docker rm -f lhv-recovery-ci-registry >/dev/null 2>&1 || true
-  rm -rf "$tmp"
+  sudo rm -rf "$tmp"
 }
 trap cleanup EXIT
 app_build=${APP_IMAGE:?}
@@ -168,7 +168,19 @@ rm .update-in-progress
 sudo bash "$tmp/scripts/setup-update-channel.sh" "$source_dir"
 sudo node "$tmp/scripts/stage-update.mjs" "$source_dir/update-channel/status" 26.12.0 "$tmp/manifest.json" "$checksum"
 channel=(docker compose --env-file .env -f compose.release.yml -f compose.updates.yml)
-"${channel[@]}" exec -T app /nodejs/bin/node -e 'const fs=require("node:fs");const s=JSON.parse(fs.readFileSync("/run/lhv-status/status.json"));if(!s.available)process.exit(1);try{fs.writeFileSync("/run/lhv-status/status.json","bad");process.exit(2)}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}fs.writeFileSync("/run/lhv-requests/approval.json",JSON.stringify({checksum:s.available.checksum,requestedAt:new Date().toISOString()}),{flag:"wx",mode:0o600})'
+"${channel[@]}" exec -T app /nodejs/bin/node -e 'const fs=require("node:fs");const s=JSON.parse(fs.readFileSync("/run/lhv-status/status.json"));if(!s.available)process.exit(1);try{fs.writeFileSync("/run/lhv-status/status.json","bad");process.exit(2)}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}'
+curl --fail -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/setup
+curl --fail -c "$tmp/parent.cookies" -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/auth/verify-pin
+endpoint=http://localhost:3000/api/parent/update-status
+body=$(printf '{"confirm":true,"checksum":"%s"}' "$checksum")
+test "$(curl -s -o /dev/null -w '%{http_code}' "$endpoint")" = 401
+test "$(curl -s -o /dev/null -w '%{http_code}' -b "$tmp/parent.cookies" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: cross-site' -d "$body" "$endpoint")" = 403
+test "$(curl -s -o /dev/null -w '%{http_code}' -b "$tmp/parent.cookies" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: same-origin' -d "$body" "$endpoint")" = 202
+test "$(curl -s -o /dev/null -w '%{http_code}' -b "$tmp/parent.cookies" -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: same-origin' -d "$body" "$endpoint")" = 409
+printf 'UPDATE\n' | sudo script -q -e -c "bash '$tmp/scripts/consume-update.sh' '$source_dir' '$tmp/approved-backup' '$tmp/manifest.json' '$checksum'" /dev/null
+sudo test ! -e "$source_dir/update-channel/requests/approval.json"
+sudo node "$tmp/scripts/backup-manifest.mjs" verify "$tmp/approved-backup"
+curl --fail -b "$tmp/parent.cookies" "$endpoint" | grep '"phase":"healthy"'
 printf '%s\n' "$tmp/killed-backup" > .update-in-progress
 sudo node "$tmp/scripts/update-progress.mjs" "$source_dir" reconcile
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync("/run/lhv-status/status.json"));if(s.phase!=="recovery-required")process.exit(1)'
