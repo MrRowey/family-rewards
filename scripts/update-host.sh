@@ -62,7 +62,7 @@ mv -- "$tmp" .env
 progress migration
 if "${compose[@]}" up -d --no-deps --force-recreate migrate && 
    migration_id=$("${compose[@]}" ps -a -q migrate) &&
-   [[ $(docker wait "$migration_id") == 0 ]] &&
+   [[ $(timeout 300 docker wait "$migration_id") == 0 ]] &&
    progress starting &&
    "${compose[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 180 app &&
    curl --fail --silent --show-error http://localhost:3000/api/health; then
@@ -70,9 +70,15 @@ if "${compose[@]}" up -d --no-deps --force-recreate migrate &&
   rm -- .update-in-progress
   printf '\n%s update healthy\n' "$(date -u +%FT%TZ)" >> update.log
 else
+  failed_app=$("${compose[@]}" ps -a -q app) || failed_app=""
+  if [[ -n "$failed_app" ]]; then docker update --restart=no "$failed_app" || true; fi
   "${compose[@]}" stop app || true
   progress recovery-required || true
   printf '%s update failed; recovery required from %s\n' "$(date -u +%FT%TZ)" "$backup" >> update.log
-  echo "Update failed. Application stopped; use isolated recovery from verified backup." >&2
+  if bash "$script_dir/rollback-isolated.sh" "$install" "$backup.rollback" 3302; then
+    echo "Update failed; isolated rollback healthy on localhost:3302. Administrator cutover required." >&2
+  else
+    echo "Automatic rollback failed; original installation retained for manual recovery." >&2
+  fi
   exit 1
 fi
