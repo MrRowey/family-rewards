@@ -16,4 +16,5 @@ services:
       - ./update-channel/requests:/run/lhv-requests:rw
 YAML
 chmod 644 compose.updates.yml
-echo "Channel provisioned. Recreate app with both Compose files to enable."
+docker compose --env-file .env -f compose.release.yml -f compose.updates.yml up -d --no-deps --force-recreate --wait app
+echo "Channel provisioned and application recreated."
