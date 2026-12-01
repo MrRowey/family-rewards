@@ -1,4 +1,21 @@
 ---
 import ContentPage from '../../layouts/ContentPage.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import Notice from '../../components/Notice.astro';
+import {sitePath} from '../../lib/site';
+const base='https://github.com/MrRowey/family-rewards/blob/9be1441d63e3c183a6f8833f060173227611019e/docs/';
+const guides=[
+['Administrator guide','26.12.0-administrator-guide.md','Complete installation, updates, backups, recovery and troubleshooting.'],
+['Installation reference','26.12.0-installation.md','Release installation and configuration details.'],
+['Host backups','26.12.0-host-backup.md','Capture and verify database and uploaded files.'],
+['Isolated recovery','26.12.0-isolated-recovery.md','Understand recovery isolation and safeguards.'],
+['Recovery execution','26.12.0-recovery-execution.md','Restore and validate an isolated installation.'],
+['Release roadmap','26.12.0-release-roadmap.md','Review release stages and acceptance requirements.']
+];
 ---
-<ContentPage title="Documentation" description="Parent and child guides will be published here after verification."/>
+<ContentPage title="Documentation" description="Find practical family guidance and the technical reference for your self-hosted village.">
+<Notice title="Release candidate documentation">Technical links are pinned to the CI-verified release documentation revision. Physical household acceptance and publication remain pending.</Notice>
+<section class="landing-section"><SectionHeading eyebrow="Family guide" title="Getting started together"/><div class="experience-grid"><article class="panel"><h3>For parents</h3><ol><li>Complete initial setup and choose a private parent PIN.</li><li>Create child profiles and select suitable kiosk layouts.</li><li>Create and assign chores and choose family rewards.</li><li>Review completed chores and approve earned stars.</li><li>Review reward redemptions and support each child's progress.</li></ol></article><article class="panel"><h3>For little heroes</h3><ol><li>Choose your profile on the family kiosk.</li><li>See your chores and submit completed tasks.</li><li>Wait for parent approval to earn stars.</li><li>Save stars for rewards and explore avatar customisation with avatar coins.</li><li>Celebrate XP, levels and achievements.</li></ol></article></div></section>
+<section class="landing-section"><SectionHeading eyebrow="Administrator reference" title="Look after your installation"/><div class="cards landing-features">{guides.map(([title,file,description])=><article class="panel"><h2><a href={base+file}>{title}</a></h2><p>{description}</p></article>)}</div></section>
+<section class="landing-section panel"><h2>Need help?</h2><p>Start with the troubleshooting section of the administrator guide. Never delete household volumes to resolve a startup error. Redact credentials and children's information before sharing logs.</p><p><a href={sitePath('installation')}>Installation preparation</a> · <a href="https://github.com/MrRowey/family-rewards/issues">GitHub issues</a></p></section>
+</ContentPage>
