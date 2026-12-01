@@ -1,4 +1,4 @@
-import { readFileSync, openSync, writeFileSync, fsyncSync, closeSync, renameSync, existsSync } from "node:fs";
+import { readFileSync, openSync, writeFileSync, fsyncSync, fchmodSync, closeSync, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
 const [root, requested, version] = process.argv.slice(2);
 const directory = join(root, "update-channel/status");
@@ -14,7 +14,7 @@ if (phase === "healthy") {
 status.phase = phase;
 const temp = target + "." + process.pid;
 const fd = openSync(temp, "wx", 0o644);
-try { writeFileSync(fd, JSON.stringify(status)); fsyncSync(fd); } finally { closeSync(fd); }
+try { writeFileSync(fd, JSON.stringify(status)); fchmodSync(fd, 0o644); fsyncSync(fd); } finally { closeSync(fd); }
 renameSync(temp, target);
 const dir = openSync(directory, "r");
 try { fsyncSync(dir); } finally { closeSync(dir); }
