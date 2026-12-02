@@ -118,22 +118,22 @@ export function TaskManagementSections({ onTaskUpdated, activeMenu, tasks, taskS
 
               <div className="lg:col-span-2 space-y-4">
                 <h3 className="font-black text-lg text-village-text">Master Chores ({tasks.length})</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
                   {groupByCategory(tasks).map(([category, entries]) => (
                 <div className="contents" key={category}>
                   <h4 className="col-span-full text-sm font-semibold text-village-text">{category}</h4>
                   {entries.map((task) => (
-                    <div key={task.id} className="bg-village-card backdrop-blur-xl border border-village-border p-5 rounded-3xl space-y-2 shadow-lg">
-                      <div className="flex justify-between items-start">
-                        <span className="text-4xl">{task.icon}</span>
-                        <span className="text-xs font-black bg-village-card text-village-star border border-village-star px-3 py-1 rounded-full">
+                    <div key={task.id} className="min-w-0 bg-village-card border border-village-border p-3 rounded-2xl space-y-2 shadow-sm">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-2xl">{task.icon}</span>
+                        <span className="shrink-0 text-xs font-bold bg-village-card text-village-star border border-village-star px-2 py-1 rounded-full">
                           +{task.starValue} Stars
                         </span>
                       </div>
-                      <h4 className="font-black text-base text-village-text">{task.title}</h4>
+                      <h4 className="break-words font-bold text-sm text-village-text">{task.title}</h4>
                       <EditChore task={task} onUpdated={onTaskUpdated} />
                       {task.subSteps && task.subSteps.length > 0 && (
-                        <div className="text-xs text-village-muted space-y-1 pt-2 border-t border-village-border">
+                        <div className="break-words text-xs text-village-muted space-y-1 pt-2 border-t border-village-border">
                           {task.subSteps.map((st) => (
                             <p key={st.id}>• {st.title}</p>
                           ))}
