@@ -16,41 +16,45 @@ interface ApprovalSectionsProps {
 
 export function ApprovalSections({ activeMenu, busy, message, pendingTasks, pendingRedemptions, handleTaskApproval, handleShopApproval }: ApprovalSectionsProps) {
   if (activeMenu !== "task_approvals") return null;
-  return <div className="grid items-start gap-6 xl:grid-cols-2">
-          <output className="col-span-full text-sm text-village-text">{message}</output>
+  return <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+          <div className="col-span-full grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-village-border bg-village-card p-4"><p className="text-sm text-village-muted">Chores awaiting review</p><p className="text-2xl font-black text-village-primary">{pendingTasks.length}</p></div>
+            <div className="rounded-2xl border border-village-border bg-village-card p-4"><p className="text-sm text-village-muted">Rewards awaiting review</p><p className="text-2xl font-black text-village-star">{pendingRedemptions.length}</p></div>
+          </div>
+          <output aria-live="polite" className="col-span-full text-sm text-village-text empty:hidden">{message}</output>
 {/* 1. TASK APPROVALS */}
           <section className="min-w-0 space-y-4">
             <h3 className="text-lg font-semibold">Completed Chores</h3>
             <div className="space-y-4">
               {pendingTasks.length === 0 ? (
-                <div className="bg-village-card backdrop-blur-xl border border-village-border p-16 rounded-3xl text-center text-village-muted shadow-2xl">
-                  <div className="w-16 h-16 bg-village-card border border-village-success rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl">
+                <div className="bg-village-card border border-village-border p-5 rounded-2xl text-center text-village-muted">
+                  <div className="w-10 h-10 bg-village-card border border-village-success rounded-2xl flex items-center justify-center mx-auto mb-2 text-xl">
                     ✨
                   </div>
                   <h3 className="text-xl font-bold text-village-text">No pending chore reviews!</h3>
                   <p className="text-xs text-village-muted mt-1">All chore submissions have been approved or processed.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 gap-3">
                   {pendingTasks.map((comp) => (
-                    <div key={comp.id} className="bg-village-card backdrop-blur-xl border border-village-border p-6 rounded-3xl flex justify-between items-center shadow-xl">
-                      <div className="flex items-center gap-4">
-                        <span className="text-5xl">{comp.task?.icon}</span>
-                        <div>
-                          <h3 className="font-black text-lg text-village-text">{comp.task?.title}</h3>
-                          <div className="flex items-center gap-2 mt-1">
+                    <div key={comp.id} className="bg-village-card border border-village-border p-4 rounded-2xl flex min-w-0 flex-col gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="shrink-0 text-3xl">{comp.task?.icon}</span>
+                        <div className="min-w-0">
+                          <h3 className="break-words font-black text-lg text-village-text">{comp.task?.title}</h3>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
                             <span className="text-xs text-village-muted">Child: <strong className="text-village-primary">{comp.child?.name}</strong></span>
                             <span className="text-village-muted">•</span>
                             <span className="text-village-star text-xs font-black">+{comp.task?.starValue} ⭐</span>
                           </div>
                         </div>
                       </div>
-                      <div className="flex gap-2.5">
-                        <button type="button" disabled={busy} onClick={() => handleTaskApproval(comp.id, "DECLINE")} className="p-3 bg-village-card text-village-danger border border-village-danger rounded-2xl">
-                          <X className="w-5 h-5" />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={busy} onClick={() => handleTaskApproval(comp.id, "DECLINE")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-village-danger px-3 py-2 text-sm font-bold text-village-danger disabled:opacity-50">
+                          <X className="w-4 h-4 shrink-0" /> Decline
                         </button>
-                        <button type="button" disabled={busy} onClick={() => handleTaskApproval(comp.id, "APPROVE")} className="px-5 py-3 bg-village-primary hover:bg-village-primary-hover text-village-on-primary font-black text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-emerald-600/30">
-                          <Check className="w-4 h-4" /> Approve
+                        <button type="button" disabled={busy} onClick={() => handleTaskApproval(comp.id, "APPROVE")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-village-primary px-3 py-2 text-sm font-bold text-village-on-primary hover:bg-village-primary-hover disabled:opacity-50">
+                          <Check className="w-4 h-4 shrink-0" /> Approve
                         </button>
                       </div>
                     </div>
@@ -65,34 +69,34 @@ export function ApprovalSections({ activeMenu, busy, message, pendingTasks, pend
             <h3 className="text-lg font-semibold">Shop Redemptions</h3>
             <div className="space-y-4">
               {pendingRedemptions.length === 0 ? (
-                <div className="bg-village-card backdrop-blur-xl border border-village-border p-16 rounded-3xl text-center text-village-muted shadow-2xl">
-                  <div className="w-16 h-16 bg-village-card border border-village-star rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl">
+                <div className="bg-village-card border border-village-border p-5 rounded-2xl text-center text-village-muted">
+                  <div className="w-10 h-10 bg-village-card border border-village-star rounded-2xl flex items-center justify-center mx-auto mb-2 text-xl">
                     🎁
                   </div>
                   <h3 className="text-xl font-bold text-village-text">No pending shop redemptions!</h3>
                   <p className="text-xs text-village-muted mt-1">Children haven&apos;t claimed any new prizes requiring review.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 gap-3">
                   {pendingRedemptions.map((red) => (
-                    <div key={red.id} className="bg-village-card backdrop-blur-xl border border-village-border p-6 rounded-3xl flex justify-between items-center shadow-xl">
-                      <div className="flex items-center gap-4">
-                        <span className="text-5xl">{red.reward?.icon}</span>
-                        <div>
-                          <h3 className="font-black text-lg text-village-text">{red.reward?.title}</h3>
-                          <div className="flex items-center gap-2 mt-1">
+                    <div key={red.id} className="bg-village-card border border-village-border p-4 rounded-2xl flex min-w-0 flex-col gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="shrink-0 text-3xl">{red.reward?.icon}</span>
+                        <div className="min-w-0">
+                          <h3 className="break-words font-black text-lg text-village-text">{red.reward?.title}</h3>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
                             <span className="text-xs text-village-muted">Child: <strong className="text-village-primary">{red.child?.name}</strong></span>
                             <span className="text-village-muted">•</span>
                             <span className="text-village-star text-xs font-black">Cost: {red.reward?.starCost} ⭐</span>
                           </div>
                         </div>
                       </div>
-                      <div className="flex gap-2.5">
-                        <button type="button" disabled={busy} onClick={() => handleShopApproval(red.id, "DECLINE")} className="p-3 bg-village-card text-village-danger border border-village-danger rounded-2xl">
-                          <X className="w-5 h-5" />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={busy} onClick={() => handleShopApproval(red.id, "DECLINE")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-village-danger px-3 py-2 text-sm font-bold text-village-danger disabled:opacity-50">
+                          <X className="w-4 h-4 shrink-0" /> Decline
                         </button>
-                        <button type="button" disabled={busy} onClick={() => handleShopApproval(red.id, "APPROVE")} className="px-5 py-3 bg-village-primary hover:bg-village-primary-hover text-village-on-primary font-black text-xs rounded-2xl flex items-center gap-2 shadow-lg shadow-amber-500/20">
-                          <Check className="w-4 h-4" /> Grant Reward
+                        <button type="button" disabled={busy} onClick={() => handleShopApproval(red.id, "APPROVE")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-village-primary px-3 py-2 text-sm font-bold text-village-on-primary hover:bg-village-primary-hover disabled:opacity-50">
+                          <Check className="w-4 h-4 shrink-0" /> Grant Reward
                         </button>
                       </div>
                     </div>
@@ -141,16 +145,18 @@ function RecentApprovedChores() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Reversal failed"); }
     finally { setBusyId(null); }
   }
-  return <section className="col-span-full rounded-3xl border border-village-border bg-village-card p-5">
-    <h3 className="mb-2 text-lg font-semibold text-village-text">Recently Approved Chores</h3>
+  return <details className="col-span-full min-w-0 rounded-2xl border border-village-border bg-village-card p-5">
+    <summary className="cursor-pointer text-lg font-semibold text-village-text">Recently Approved Chores ({chores.length})</summary>
+    <div className="mt-3">
     <p className="mb-4 text-sm text-village-muted">Reverse an accidental approval. Earned Avatar purchases remain owned; insufficient coins or Stars are recorded as debt.</p>
     <output aria-live="polite" className="block text-sm text-village-star">{message}</output>
     {chores.length === 0 && <p className="text-sm text-village-muted">No approved chores to review.</p>}
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {chores.map(chore => <div key={chore.id} className="flex items-center justify-between gap-3 rounded-2xl bg-village-base p-3">
-        <div className="min-w-0"><p className="truncate font-bold text-village-text">{chore.taskName}</p><p className="text-xs text-village-muted">{chore.childName} · {chore.starsAwarded ?? 0} Stars</p></div>
-        <button type="button" disabled={!chore.canReverse || busyId !== null} title={chore.canReverse ? "Reverse approval" : "Older approval has no recorded XP snapshot"} onClick={() => void reverse(chore)} className="flex min-h-11 items-center gap-1 rounded-xl border border-village-danger px-3 text-xs font-bold text-village-danger disabled:opacity-40"><RotateCcw size={14} /> Reverse</button>
+        <div className="min-w-0"><p className="break-words font-bold text-village-text">{chore.taskName}</p><p className="text-xs text-village-muted">{chore.childName} · {chore.starsAwarded ?? 0} Stars</p></div>
+        <button type="button" disabled={!chore.canReverse || busyId !== null} title={chore.canReverse ? "Reverse approval" : "Older approval has no recorded XP snapshot"} onClick={() => void reverse(chore)} className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-village-danger px-3 text-xs font-bold text-village-danger disabled:opacity-40"><RotateCcw size={14} /> Reverse</button>
       </div>)}
     </div>
-  </section>;
+    </div>
+  </details>;
 }
