@@ -28,14 +28,26 @@ interface ChildManagementSectionsProps {
 
 export function ChildManagementSections({ activeMenu, householdChildren, childName, setChildName, childAvatar, setChildAvatar, childDob, setChildDob, adjustChildId, setAdjustChildId, adjustAmount, setAdjustAmount, adjustReason, setAdjustReason, handleCreateChild, handleAdjustStars }: ChildManagementSectionsProps) {
   const [adjusting, setAdjusting] = useState(false);
-  const [themeError, setThemeError] = useState("");
-  const changeTheme = async (id: string, current: string | null | undefined) => {
-    const theme = window.prompt("New theme (sprouts, bottts, botttsNeutral, critters, voxelBot, constellation, planets):", current || "sprouts");
-    if (!theme || !["sprouts","bottts","botttsNeutral","critters","voxelBot","constellation","planets"].includes(theme)) return;
+  const [themeSelections, setThemeSelections] = useState<Record<string, string>>({});
+  const [themeSaving, setThemeSaving] = useState<string | null>(null);
+  const [themeMessages, setThemeMessages] = useState<Record<string, string>>({});
+  const themes = [
+    ["sprouts", "Sprouts"], ["bottts", "Bottts"], ["botttsNeutral", "Bottts Neutral"],
+    ["critters", "Critters"], ["voxelBot", "Voxel Bot"], ["constellation", "Constellations"], ["planets", "Planets"],
+  ];
+  const changeTheme = async (id: string, theme: string) => {
+    if (themeSaving || !themes.some(([value]) => value === theme)) return;
     if (!window.confirm("Change avatar theme and reset customisation?")) return;
-    const response = await fetch("/api/children/" + id + "/avatar", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme, config: { flip: "none", options: {} } }) });
-    if (response.ok) window.location.reload();
-    else setThemeError((await response.json().catch(() => ({}))).error || "Theme change failed.");
+    setThemeSaving(id);
+    setThemeMessages(old => ({ ...old, [id]: "" }));
+    try {
+      const response = await fetch("/api/children/" + id + "/avatar", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme, config: { flip: "none", options: {} } }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Theme change failed.");
+      setThemeMessages(old => ({ ...old, [id]: "Theme saved. Refreshing profile…" }));
+      window.location.reload();
+    } catch (error) {
+      setThemeMessages(old => ({ ...old, [id]: error instanceof Error ? error.message : "Theme change failed. Please try again." }));
+    } finally { setThemeSaving(null); }
   };
   const [modeOverrides, setModeOverrides] = useState<Record<string, string>>({});
   const [modeSaving, setModeSaving] = useState<string | null>(null);
@@ -99,7 +111,6 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
               </CreateDialog>
 
               <div className="lg:col-span-2 space-y-4">
-                {themeError && <p role="alert" className="text-village-star">{themeError}</p>}
                 <output className="block text-sm text-village-text">{modeMessage}</output>
                 <h3 className="font-black text-lg text-village-text">Registered Profiles ({householdChildren.length})</h3>
                 <output className="block text-sm text-village-text">{modeMessage}</output>
@@ -116,7 +127,16 @@ export function ChildManagementSections({ activeMenu, householdChildren, childNa
                         </div>
                       </div>
                       <div className="flex flex-col gap-2">
-                        {child.avatarConfig && <button type="button" onClick={() => void changeTheme(child.id, child.avatarTheme)} className="min-h-11 rounded-lg border border-village-focus px-3 text-sm">Change theme</button>}
+                        {child.avatarConfig && <div className="space-y-2">
+                          <label className="block text-sm text-village-text">Avatar theme
+                            <select aria-label={`Avatar theme for ${child.name}`} value={themeSelections[child.id] ?? child.avatarTheme ?? ""} disabled={themeSaving !== null} onChange={e => setThemeSelections(old => ({ ...old, [child.id]: e.target.value }))} className="mt-2 min-h-11 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text">
+                              {!themes.some(([value]) => value === child.avatarTheme) && <option value={child.avatarTheme ?? ""} disabled>Current legacy theme</option>}
+                              {themes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                          </label>
+                          <button type="button" disabled={themeSaving !== null || !themeSelections[child.id] || themeSelections[child.id] === child.avatarTheme} onClick={() => void changeTheme(child.id, themeSelections[child.id])} className="min-h-11 w-full rounded-lg border border-village-focus px-3 text-sm disabled:opacity-50">{themeSaving === child.id ? "Saving…" : "Save theme"}</button>
+                          <output aria-live="polite" className="block text-sm text-village-text">{themeMessages[child.id]}</output>
+                        </div>}
                         <label className="text-sm text-village-text">Kids Mode layout
                           <select aria-label={`Kids Mode layout for ${child.name}`} value={modeOverrides[child.id] ?? child.kioskMode ?? "AUTO"} disabled={modeSaving === child.id} onChange={(e) => void saveKioskMode(child.id, e.target.value)} className="mt-2 w-full rounded-xl border border-village-border bg-village-base p-3 text-village-text">
                             <option value="AUTO">Automatic (based on age)</option>
