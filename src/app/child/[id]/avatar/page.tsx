@@ -153,7 +153,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
         </> : null}
       </section>
       <section className="lg:col-span-8 min-w-0 rounded-3xl bg-village-card border border-village-focus p-5 space-y-5">
-        {!themeChosen ? <p role="status" className="text-village-muted">{firstAvatar === undefined ? "Loading avatar…" : "Choose a theme to start customising."}</p> : <>
+        {!themeChosen ? <output className="block text-village-muted">{firstAvatar === undefined ? "Loading avatar…" : "Choose a theme to start customising."}</output> : <>
         <nav aria-label="Avatar customisation categories" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-village-focus pb-4 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
           {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setActiveTab(part); }}
             className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>{label(part)}</button>)}
