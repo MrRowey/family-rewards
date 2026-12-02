@@ -41,18 +41,18 @@
     "@types/bcryptjs": "^3.0.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/howler": "^2.2.13",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.10",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitest/mocker": "^5.1.0",
+    "@vitest/mocker": "^5.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
-    "oxlint": "^1.0.0",
+    "oxlint": "^1.95.0",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^7",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "braces": "^3.0.3",
