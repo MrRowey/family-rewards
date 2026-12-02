@@ -77,7 +77,12 @@ export default function KidKioskPage({ params }: { params: Promise<{ childId: st
         const pending = new Set(completions.filter((item) => item.status === "PENDING").map((item) => item.taskId));
         const approved = new Set(completions.filter((item) => item.status === "APPROVED").map((item) => item.taskId));
         const scheduled = new Map(assignments.map(({ task }) => [task.id, task]));
-        setChild(children.find((item) => item.id === childId) ?? null);
+        const profile = children.find((item) => item.id === childId) ?? null;
+        if (profile && profile.avatarConfig === null) {
+          router.replace(`/child/${encodeURIComponent(childId)}/avatar`);
+          return;
+        }
+        setChild(profile);
         const records = new Map(completions.flatMap((item) => item.task ? [[item.taskId, item.task] as const] : []));
         const taskDetails = (ids: Set<string>) => [...ids].flatMap((id) => {
           const task = scheduled.get(id) ?? records.get(id);
@@ -106,7 +111,7 @@ export default function KidKioskPage({ params }: { params: Promise<{ childId: st
       window.removeEventListener("focus", loadData);
       document.removeEventListener("visibilitychange", loadData);
     };
-  }, [childId]);
+  }, [childId, router]);
 
   const toggleSubstep = (substepId: string) => {
     if (kioskConfig.soundEffects) sounds.playPop();

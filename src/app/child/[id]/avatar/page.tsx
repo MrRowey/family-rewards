@@ -4,7 +4,6 @@ import React, { useEffect, useState, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Sparkles, Lock } from "lucide-react";
 import AvatarDisplay, { styleProperties } from "@/components/AvatarDisplay";
-import PinPadModal from "@/components/ui/PinPadModal";
 import { AVATAR_VARIANT_PRICE } from "@/lib/avatar-catalog";
 import { avatarCurrencyName } from "@/lib/avatar-currency-names";
 import { useKioskSettings } from "@/hooks/useKioskSettings";
@@ -39,8 +38,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
   const [owned, setOwned] = useState<string[]>([]);
   const [ownedFrames, setOwnedFrames] = useState<string[]>([]);
   const [buying, setBuying] = useState(false);
-  const [themeApproval, setThemeApproval] = useState(false);
-  const [canSwitchTheme, setCanSwitchTheme] = useState(false);
+  const [themeChosen, setThemeChosen] = useState(false);
   const [activeTab, setActiveTab] = useState("eyes");
   const [previewPart, setPreviewPart] = useState<{ component: string; variant: string; first: string } | null>(null);
 
@@ -53,7 +51,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
         const data = await response.json();
         if (!active) return;
         setFirstAvatar(!data.hasAvatar);
-        setCanSwitchTheme(Boolean(data.canSwitchTheme));
+        setThemeChosen(Boolean(data.hasAvatar));
         setTheme(data.theme || "bottts");
         setActiveTab(THEMES.find(t => t.id === (data.theme || "bottts"))?.parts[0] || "colours");
         setConfig(data.config || { flip: "none", options: {} });
@@ -104,7 +102,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
   };
   const previewConfig = previewPart ? { ...equippedConfig, options: { ...equippedConfig.options, [previewPart.component]: [previewPart.variant] } } : equippedConfig;
   const save = async () => {
-    if (firstAvatar === undefined || saving || buying || previewPart) return;
+    if (firstAvatar === undefined || !themeChosen || saving || buying || previewPart) return;
     setSaving(true);
     setError("");
     try {
@@ -123,9 +121,9 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
 
   return <main data-reduced-motion={kioskConfig.reducedMotion} data-large-kiosk-text={kioskConfig.largeKioskText} className="village-kiosk min-h-screen bg-village-base text-village-text p-4 sm:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-village-focus pb-5">
-      <button type="button" disabled={buying || saving} onClick={() => router.back()} className="min-h-12 rounded-2xl border border-village-focus px-4 flex items-center gap-2"><ArrowLeft size={18}/> Back</button>
+      <button type="button" disabled={buying || saving} onClick={() => firstAvatar ? router.replace("/") : router.back()} className="min-h-12 rounded-2xl border border-village-focus px-4 flex items-center gap-2"><ArrowLeft size={18}/> Back</button>
       <div className="text-center"><h1 className="font-black text-xl flex items-center gap-2"><Sparkles className="text-village-star"/> Avatar Dressing Room</h1><p className="text-village-muted text-xs">{completedChores} chores completed · 🪙 {coins} {avatarCurrencyName(theme, coins)}</p></div>
-      <button type="button" onClick={() => void save()} disabled={saving || buying || !!previewPart || firstAvatar === undefined} className="min-h-12 rounded-2xl bg-village-primary text-village-on-primary hover:bg-village-primary-hover px-5 font-bold disabled:opacity-50 flex items-center gap-2"><Check size={18}/>{saving ? "Saving..." : "Equip Look"}</button>
+      <button type="button" onClick={() => void save()} disabled={saving || buying || !!previewPart || firstAvatar === undefined || !themeChosen} className="min-h-12 rounded-2xl bg-village-primary text-village-on-primary hover:bg-village-primary-hover px-5 font-bold disabled:opacity-50 flex items-center gap-2"><Check size={18}/>{saving ? "Saving..." : firstAvatar ? "Save my first avatar" : "Equip Look"}</button>
     </header>
     {error && !previewPart && <p role="alert" className="my-4 text-village-danger">{error}</p>}
     <div className="w-full max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 pt-5">
@@ -144,18 +142,18 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
           <button type="button" disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setError(""); }} className="w-full min-h-12 rounded-xl border border-village-focus">Cancel preview</button>
         </div>}
 
-        {(firstAvatar || canSwitchTheme) ? <>
-          <p className="text-sm text-village-text text-center">Choose an avatar theme. A parent must approve theme changes after first setup.</p>
+        {firstAvatar === true ? <>
+          <p className="text-sm text-village-text text-center">Choose your first avatar theme. After saving, only a parent can change it in the Parent Hub.</p>
           <div className="flex flex-wrap justify-center gap-2">
             {THEMES.filter(t => !["adventurer", "funEmoji"].includes(t.id)).map(t =>
-              <button type="button" key={t.id} aria-pressed={theme === t.id} disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setTheme(t.id); setConfig({ flip: "none", options: {} }); setActiveTab(t.parts[0] || "colours"); playSfx("click"); }}
-                className={`min-h-12 rounded-xl px-4 text-sm font-bold border ${theme === t.id ? "bg-village-primary text-village-on-primary border-village-focus" : "bg-village-base border-village-border hover:bg-village-hover"}`}>{t.name}</button>
+              <button type="button" key={t.id} aria-pressed={themeChosen && theme === t.id} disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setThemeChosen(true); setTheme(t.id); setConfig({ flip: "none", options: {} }); setActiveTab(t.parts[0] || "colours"); playSfx("click"); }}
+                className={`min-h-12 rounded-xl px-4 text-sm font-bold border ${themeChosen && theme === t.id ? "bg-village-primary text-village-on-primary border-village-focus" : "bg-village-base border-village-border hover:bg-village-hover"}`}>{t.name}</button>
             )}
           </div>
-        </> : <button type="button" disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setThemeApproval(true); }} className="min-h-11 rounded-xl border border-village-star px-4 text-sm font-bold text-village-star">Ask Parent to Switch Theme</button>}
-        {themeApproval && <div className="relative z-[70]"><PinPadModal onClose={() => setThemeApproval(false)} onSuccess={() => { setThemeApproval(false); setCanSwitchTheme(true); }}/></div>}
+        </> : null}
       </section>
       <section className="lg:col-span-8 min-w-0 rounded-3xl bg-village-card border border-village-focus p-5 space-y-5">
+        {!themeChosen ? <p role="status" className="text-village-muted">{firstAvatar === undefined ? "Loading avatar…" : "Choose a theme to start customising."}</p> : <>
         <nav aria-label="Avatar customisation categories" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-village-focus pb-4 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
           {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setActiveTab(part); }}
             className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>{label(part)}</button>)}
@@ -219,6 +217,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
               className={`w-11 h-11 rounded-xl border-2 ${value === hex ? "border-village-border ring-2 ring-village-focus ring-offset-2 ring-offset-village-card" : "border-village-border"}`}/>)}
           </div></div>;
         })}
+        </>}
       </section>
     </div>
   </main>;
