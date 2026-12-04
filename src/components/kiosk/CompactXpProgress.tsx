@@ -57,7 +57,7 @@ export function CompactXpProgress({ progress, avatarCoins, theme, rules }: Props
         max={required}
         className="block h-3 w-full overflow-hidden rounded-full bg-village-hover accent-village-primary [&::-webkit-progress-bar]:bg-village-hover [&::-webkit-progress-value]:bg-village-primary [&::-moz-progress-bar]:bg-village-primary"
       />
-      <div className="mt-1 text-right text-xs font-medium text-village-muted">{current} / {required} XP to next level</div>
+      <div className="mt-1 text-right text-xs font-medium text-village-muted">{current} / {required} XP · {required - current} XP remaining</div>
     </section>
   );
 }
