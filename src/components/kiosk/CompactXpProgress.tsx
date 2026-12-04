@@ -41,7 +41,7 @@ export function CompactXpProgress({ progress, avatarCoins, theme, rules }: Props
         <div className="flex items-center gap-2">
           <span className="text-sm font-bold text-village-star">🪙 {avatarCoins} {label}</span>
           {rules && (
-            <div className="relative" onMouseEnter={() => setPreview(true)} onMouseLeave={() => setPreview(false)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setPreview(false); } }} onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setPreview(false); } }}>
+            <div role="group" aria-label="XP earning information" className="relative" onMouseEnter={() => setPreview(true)} onMouseLeave={() => setPreview(false)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setOpen(false); setPreview(false); } }} onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setPreview(false); } }}>
               <button type="button" aria-expanded={visible} aria-controls={detailsId} onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPreview(true); }} onClick={() => { setOpen(!open); setPreview(false); }} aria-label="How to earn XP and avatar currency" className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-village-border bg-village-hover text-village-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-village-focus">
                 <Info aria-hidden="true" size={19} />
               </button>
