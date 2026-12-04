@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { avatarCurrencyName } from "@/lib/avatar-currency-names";
 import { prisma } from "@/lib/prisma";
 import { apiError, parseJson } from "@/lib/api";
 import { hasChildSession } from "@/lib/kiosk-session";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
       const existing = await tx.avatarUnlock.findUnique({ where: { childId_theme_component_variant: { childId, theme, component, variant } } });
       if (existing) return { status: 409, error: "You already own this part." };
       const charged = await tx.child.updateMany({ where: { id: childId, avatarTheme: theme, avatarConfig: { not: null }, avatarCoins: { gte: AVATAR_VARIANT_PRICE }, avatarCoinDebt: 0 }, data: { avatarCoins: { decrement: AVATAR_VARIANT_PRICE } } });
-      if (charged.count !== 1) return { status: 400, error: "Not enough Avatar Coins." };
+      if (charged.count !== 1) return { status: 400, error: `Not enough ${avatarCurrencyName(theme)}.` };
       const unlock = await tx.avatarUnlock.create({ data: { childId, theme, component, variant, cost: AVATAR_VARIANT_PRICE } });
       await tx.avatarPurchase.create({ data: { id: unlock.id, childId, theme, component, variant, cost: unlock.cost, purchasedAt: unlock.createdAt } });
       await tx.avatarCurrencyLedger.create({ data: { childId, sourceKey: `purchase:${unlock.id}`, delta: -AVATAR_VARIANT_PRICE, reason: "PURCHASE" } });
