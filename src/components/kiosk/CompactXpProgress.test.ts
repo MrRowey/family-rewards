@@ -16,6 +16,15 @@ describe("profile progression display", () => {
     expect(html).toContain("25 Seeds");
     expect(html).toContain("10 Seeds");
   });
+  it.each([0, 50, 100])("preserves native progress semantics at %i XP", current => {
+    const html = renderToStaticMarkup(createElement(CompactXpProgress, {
+      progress: { level: 2, current, required: 100, percent: current },
+      avatarCoins: 0,
+      theme: "bottts",
+    }));
+    expect(html).toContain(`<progress aria-label="Level 2: ${current} of 100 XP toward the next level" value="${current}" max="100"`);
+    expect(html).toContain(`${100 - current} XP remaining`);
+  });
   it("clamps remaining XP to zero", () => {
     const html = renderToStaticMarkup(createElement(CompactXpProgress, {
       progress: { level: 2, current: 120, required: 100, percent: 120 },
