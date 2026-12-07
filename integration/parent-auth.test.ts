@@ -59,13 +59,22 @@ describe("PostgreSQL parent authentication", () => {
     const saved = await state();
     await prisma.familyConfig.delete({ where: { id } });
     try {
-      const responses = await Promise.all([setup(request({ pin: "1234" })), setup(request({ pin: "5678" }))]);
+      const draft = { acknowledged: true, children: [{ name: "CI onboarding child", dob: "2015-01-01" }], chores: [{ title: "CI onboarding chore", icon: "⭐", starValue: 1, minAge: 0, maxAge: 18, subSteps: ["Test step"] }], rewards: Array.from({ length: 4 }, (_, i) => ({ title: "CI onboarding reward " + i, starCost: 5, monthlyStock: 1 })) };
+      expect((await setup(request({ ...draft, acknowledged: false, pin: "1234" }))).status).toBe(400);
+      const responses = await Promise.all([setup(request({ ...draft, pin: "1234" })), setup(request({ ...draft, pin: "5678" }))]);
+      expect(responses.find(r => r.status === 200)?.cookies.get("parent_session")?.value).toBeTruthy();
+      expect(await prisma.child.count({ where: { name: "CI onboarding child" } })).toBe(1);
+      expect(await prisma.task.count({ where: { title: "CI onboarding chore" } })).toBe(1);
+      expect(await prisma.reward.count({ where: { title: { startsWith: "CI onboarding reward " } } })).toBe(4);
       expect(responses.filter(r => r.status === 200)).toHaveLength(1);
       expect(responses.filter(r => r.status === 403 || r.status === 409)).toHaveLength(1);
       expect(await prisma.familyConfig.count()).toBe(1);
       const config = await prisma.familyConfig.findFirstOrThrow();
       expect(await compare(responses[0].status === 200 ? "1234" : "5678", config.parentPin!)).toBe(true);
     } finally {
+      await prisma.child.deleteMany({ where: { name: "CI onboarding child" } });
+      await prisma.task.deleteMany({ where: { title: "CI onboarding chore" } });
+      await prisma.reward.deleteMany({ where: { title: { startsWith: "CI onboarding reward " } } });
       await prisma.familyConfig.deleteMany();
       await prisma.familyConfig.create({ data: saved });
     }

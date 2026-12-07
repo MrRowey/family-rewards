@@ -16,6 +16,13 @@ import type { NavigationMenu, SidebarCategory, ChildProfile, TaskItem, TaskAssig
 
 export default function ParentDashboard() {
   const router = useRouter();
+  const [gettingStarted, setGettingStarted] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("onboarding") === "1") {
+      const timer = window.setTimeout(() => setGettingStarted(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
   const [activeMenu, setActiveMenu] = useState<NavigationMenu>("task_approvals");
 
   // Collapsible categories state - start with approvals and vault open
@@ -362,6 +369,7 @@ export default function ParentDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 sm:p-8 space-y-6">
+          {gettingStarted && <section className="rounded-xl border border-village-border bg-village-card p-4 space-y-3"><h3 className="font-bold">Welcome! Finish setting up your village</h3><p>Schedule chores and allocate rewards to each child.</p><div className="flex flex-wrap gap-3"><button className="underline" onClick={() => setActiveMenu("task_scheduler")}>Chore Scheduler</button><button className="underline" onClick={() => setActiveMenu("shop_visibility")}>Shop Planner</button><button className="underline" onClick={() => {setGettingStarted(false); window.history.replaceState(null, "", "/parent");}}>Dismiss</button></div></section>}
           {activeMenu === "task_approvals" && <ApprovalSections activeMenu={activeMenu} busy={approvalBusy} message={approvalMessage} pendingTasks={pendingTasks} pendingRedemptions={pendingRedemptions} handleTaskApproval={handleTaskApproval} handleShopApproval={handleShopApproval} />}
           <TaskManagementSections onTaskUpdated={async () => { await loadPortalData(); }} activeMenu={activeMenu} tasks={tasks} taskSaveError={taskSaveError} householdChildren={children} assignments={assignments} taskTitle={taskTitle} setTaskTitle={setTaskTitle} taskIcon={taskIcon} setTaskIcon={setTaskIcon} taskStarValue={taskStarValue} setTaskStarValue={setTaskStarValue} taskSubSteps={taskSubSteps} setTaskSubSteps={setTaskSubSteps} schedChildId={schedChildId} setSchedChildId={setSchedChildId} handleCreateTask={handleCreateTask} handleScheduleTask={handleScheduleTask} handleDeleteAssignment={handleDeleteAssignment} />
           <ShopManagementSections activeMenu={activeMenu} householdChildren={children} rewards={rewards} inventoryLoadFailed={inventoryLoadFailed} refresh={loadPortalData} assignments={assignments} redemptionsHistory={redemptionsHistory} shopTitle={shopTitle} setShopTitle={setShopTitle} shopDesc={shopDesc} setShopDesc={setShopDesc} shopIcon={shopIcon} setShopIcon={setShopIcon} shopCost={shopCost} setShopCost={setShopCost} shopStock={shopStock} setShopStock={setShopStock} handleCreateReward={handleCreateReward} rewardSaving={rewardSaving} rewardSaveMessage={rewardSaveMessage} handleRefund={handleRefund} />
