@@ -104,6 +104,23 @@ describe("PostgreSQL cosmetic purchase integrity", () => {
     await verify(child.id, 0, 1);
   });
 
+  it("retains purchase history, ownership and balance across database reconnects", async () => {
+    const child = await childWithCoins(price);
+    const before = new Date();
+    expect((await buy(child.id, parts[0])).status).toBe(200);
+    const after = new Date();
+    await prisma.$disconnect();
+    await verify(child.id, 0, 1);
+    const history = await prisma.avatarPurchase.findFirstOrThrow({ where: { childId: child.id } });
+    expect(history.purchasedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(history.purchasedAt.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect(history.childId).toBe(child.id);
+    expect(history.component).toBe(parts[0].component);
+    expect(history.variant).toBe(parts[0].variant);
+    expect((await buy(child.id, parts[0])).status).toBe(409);
+    await verify(child.id, 0, 1);
+  });
+
   it("keeps both refund execution endpoints disabled", async () => {
     const child = await childWithCoins(price);
     expect((await buy(child.id, parts[0])).status).toBe(200);
