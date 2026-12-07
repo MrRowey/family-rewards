@@ -4,6 +4,7 @@ import React, { useEffect, useState, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Sparkles, Lock } from "lucide-react";
 import AvatarDisplay, { styleProperties } from "@/components/AvatarDisplay";
+import { avatarSavePayload } from "@/lib/avatar-save-payload";
 import { AVATAR_VARIANT_PRICE } from "@/lib/avatar-catalog";
 import { avatarCurrencyName } from "@/lib/avatar-currency-names";
 import { useKioskSettings } from "@/hooks/useKioskSettings";
@@ -109,7 +110,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
       const response = await fetch(firstAvatar ? "/api/kiosk/avatar" : `/api/children/${id}/avatar`, {
         method: firstAvatar ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(firstAvatar ? { childId: id, theme, config: equippedConfig } : { theme, config: equippedConfig }),
+        body: JSON.stringify(avatarSavePayload(firstAvatar, id, theme, equippedConfig)),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not save your avatar.");

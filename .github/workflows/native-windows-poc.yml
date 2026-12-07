@@ -2,7 +2,7 @@ name: Native Windows proof of concept
 on:
   push:
     branches: ['release/**']
-    paths: ['scripts/native/**', 'scripts/migrate-safe.mjs', '.github/workflows/native-windows-poc.yml']
+    paths: ['src/**', 'package.json', 'package-lock.json', 'prisma/**', 'scripts/native/**', 'scripts/migrate-safe.mjs', '.github/workflows/native-windows-poc.yml']
   workflow_dispatch:
 permissions:
   contents: read
