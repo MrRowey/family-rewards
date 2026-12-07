@@ -31,7 +31,11 @@ jobs:
         shell: pwsh
         run: |
           $pg = 'C:/Program Files/PostgreSQL/16'
-          if (!(Test-Path "$pg/bin/postgres.exe")) { throw 'Runner PostgreSQL 16 unavailable; verified binary source required' }
+          if (!(Test-Path "$pg/bin/postgres.exe")) {
+            choco install postgresql16 --yes --no-progress --params '/Password:ci-only-temporary-password-123'
+            if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL 16 provisioning failed' }
+          }
+          if (!(Test-Path "$pg/bin/postgres.exe")) { throw 'PostgreSQL 16 unavailable after provisioning' }
           ./scripts/native/windows-package.ps1 -PostgresRoot $pg -Output "$env:RUNNER_TEMP/lhv-native"
       - name: Fresh boot and restart using bundled binaries
         shell: pwsh
