@@ -1,0 +1,42 @@
+name: Native Windows proof of concept
+on:
+  push:
+    branches: ['release/**']
+    paths: ['scripts/native/**', 'scripts/migrate-safe.mjs', '.github/workflows/native-windows-poc.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          architecture: x64
+      - name: Install and build
+        shell: pwsh
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:55432/postgres
+          JWT_SECRET: ci-only-not-for-production-32-character-key
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package installed PostgreSQL 16 and Node runtime
+        shell: pwsh
+        run: |
+          $pg = 'C:/Program Files/PostgreSQL/16'
+          if (!(Test-Path "$pg/bin/postgres.exe")) { throw 'Runner PostgreSQL 16 unavailable; verified binary source required' }
+          ./scripts/native/windows-package.ps1 -PostgresRoot $pg -Output "$env:RUNNER_TEMP/lhv-native"
+      - name: Fresh boot and restart using bundled binaries
+        shell: pwsh
+        run: |
+          $bundle = "$env:RUNNER_TEMP/lhv-native"
+          $data = "$env:RUNNER_TEMP/lhv-native-data"
+          & "$bundle/run.ps1" -DataDirectory $data -AcknowledgeUnsigned -SmokeTest
+          & "$bundle/run.ps1" -DataDirectory $data -AcknowledgeUnsigned -SmokeTest

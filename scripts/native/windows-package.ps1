@@ -1,0 +1,31 @@
+# Experimental, internal-only Windows x64 package. Run from repository root.
+param([Parameter(Mandatory=$true)][string]$PostgresRoot,
+      [Parameter(Mandatory=$true)][string]$Output)
+$ErrorActionPreference = 'Stop'
+if ($env:OS -ne 'Windows_NT') { throw 'Windows required' }
+$node = (Get-Command node -CommandType Application).Source
+if ((& $node -p "process.arch + ':' + process.versions.node.split('.')[0]") -ne 'x64:24') { throw 'Node 24 x64 required' }
+$Output = [IO.Path]::GetFullPath($Output)
+if (Test-Path $Output) { throw 'Output must not exist' }
+foreach ($file in @('postgres.exe','initdb.exe','pg_ctl.exe','psql.exe','pg_dump.exe','pg_restore.exe')) {
+    if (!(Test-Path (Join-Path $PostgresRoot "bin/$file"))) { throw "Missing PostgreSQL binary: $file" }
+}
+if ((& (Join-Path $PostgresRoot 'bin/postgres.exe') --version) -notmatch 'PostgreSQL\) 16\.') { throw 'PostgreSQL 16 required' }
+foreach ($dir in @('.next/standalone','.next/static','public','node_modules','prisma')) {
+    if (!(Test-Path $dir)) { throw "Build prerequisite missing: $dir" }
+}
+New-Item -ItemType Directory -Path $Output | Out-Null
+foreach ($dir in @('runtime','app','migration')) { New-Item -ItemType Directory -Path (Join-Path $Output $dir) | Out-Null }
+Copy-Item $node "$Output/runtime/node.exe"
+Copy-Item "$PostgresRoot" "$Output/postgres" -Recurse
+Copy-Item '.next/standalone/*' "$Output/app" -Recurse -Force
+Copy-Item '.next/static' "$Output/app/.next/static" -Recurse -Force
+Copy-Item 'public' "$Output/app/public" -Recurse -Force
+Copy-Item 'node_modules' "$Output/migration/node_modules" -Recurse -Force
+Copy-Item 'prisma' "$Output/migration/prisma" -Recurse
+Copy-Item 'prisma.config.ts','package.json','package-lock.json' "$Output/migration"
+New-Item -ItemType Directory "$Output/migration/scripts" | Out-Null
+Copy-Item 'scripts/migrate-safe.mjs' "$Output/migration/scripts"
+Copy-Item 'scripts/native/windows-run.ps1' "$Output/run.ps1"
+Copy-Item 'docs/26.12.0-native-windows-poc.md' "$Output/README.md"
+Write-Host 'Internal proof-of-concept bundle created. Not cleared for public redistribution.'

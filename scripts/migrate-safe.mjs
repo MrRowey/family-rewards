@@ -7,12 +7,14 @@
 import { Client } from "pg";
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 const url = process.env.DATABASE_URL;
 
 function prisma(...args) {
-  const child = spawnSync("npx", ["prisma", ...args], { stdio: "inherit", env: process.env });
+  const cli = createRequire(import.meta.url).resolve("prisma");
+  const child = spawnSync(process.execPath, [cli, ...args], { stdio: "inherit", env: process.env });
   if (child.error) throw child.error;
   if (child.status !== 0) throw new Error(`Prisma ${args.join(" ")} exited with ${child.status}`);
 }
