@@ -125,21 +125,20 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
       <div className="text-center"><h1 className="font-black text-xl flex items-center gap-2"><Sparkles className="text-village-star"/> Avatar Dressing Room</h1><p className="text-village-muted text-xs">{completedChores} chores completed · 🪙 {coins} {avatarCurrencyName(theme, coins)}</p></div>
       <button type="button" onClick={() => void save()} disabled={saving || buying || !!previewPart || firstAvatar === undefined || !themeChosen} className="min-h-12 rounded-2xl bg-village-primary text-village-on-primary hover:bg-village-primary-hover px-5 font-bold disabled:opacity-50 flex items-center gap-2"><Check size={18}/>{saving ? "Saving..." : firstAvatar ? "Save my first avatar" : "Equip Look"}</button>
     </header>
-    {error && !previewPart && <p role="alert" className="my-4 text-village-danger">{error}</p>}
+    
     <div className="w-full max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 pt-5">
       <section className="lg:col-span-4 lg:sticky lg:top-5 lg:self-start rounded-3xl bg-village-card border border-village-focus p-5 flex flex-col items-center gap-5">
         <div className="w-64 h-64 max-w-full rounded-3xl border-4 border-village-focus bg-village-base p-4 flex items-center justify-center">
           <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(previewConfig)} size={200}/>
         </div>
         <h2 className="text-lg font-black">{selected.name}</h2>
-        {previewPart && <div className="w-full rounded-2xl border border-village-border bg-village-card text-village-text p-4 flex flex-col items-center gap-3">
-          <h2 className="text-lg font-black"><output>Preview: {label(previewPart.variant)}</output></h2>
-          <p className="text-sm text-village-text text-center">See how this {label(previewPart.component.replace(/Variant$/, ""))} looks on your avatar before buying.</p>
+        {previewPart && <div className="w-full rounded-2xl border border-village-border bg-village-card text-village-text p-3 flex flex-col items-center gap-2">
+          <h2 className="text-base font-black"><output>Buy {label(previewPart.variant)}?</output></h2>
           <p className="text-village-star font-bold">🔒 {AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)} · You have {coins}</p>
           {coins >= AVATAR_VARIANT_PRICE && <p className="text-sm">After buying: {coins - AVATAR_VARIANT_PRICE} {avatarCurrencyName(theme, coins - AVATAR_VARIANT_PRICE)}</p>}
           {error && <p role="alert" className="text-village-danger text-sm">{error}</p>}
           <button type="button" disabled={buying || saving || firstAvatar === undefined || firstAvatar || coins < AVATAR_VARIANT_PRICE} onClick={() => void chooseVariant(previewPart.component, previewPart.variant, previewPart.first)} className="w-full min-h-12 rounded-xl bg-village-primary text-village-on-primary hover:bg-village-primary-hover font-bold disabled:opacity-50">{buying ? "Unlocking..." : firstAvatar ? "Save your starter avatar first" : coins < AVATAR_VARIANT_PRICE ? `Not enough ${avatarCurrencyName(theme)}` : "Buy"}</button>
-          <button type="button" disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setError(""); }} className="w-full min-h-12 rounded-xl border border-village-focus">Cancel preview</button>
+          <button type="button" disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setError(""); }} className="w-full min-h-12 rounded-xl border border-village-focus">Cancel</button>
         </div>}
 
         {firstAvatar === true ? <>
@@ -154,6 +153,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
       </section>
       <section className="lg:col-span-8 min-w-0 rounded-3xl bg-village-card border border-village-focus p-5 space-y-5">
         {!themeChosen ? <output className="block text-village-muted">{firstAvatar === undefined ? "Loading avatar…" : "Choose a theme to start customising."}</output> : <>
+        {error && !previewPart && <p role="alert" className="text-sm font-semibold text-village-danger">{error}</p>}
         <nav aria-label="Avatar customisation categories" className="flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-village-focus pb-4 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
           {selected.parts.map(part => <button type="button" key={part} aria-pressed={activeTab === part} disabled={buying || saving || firstAvatar === undefined} onClick={() => { setPreviewPart(null); setActiveTab(part); }}
             className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl border px-4 text-sm font-bold ${activeTab === part ? "bg-village-primary text-village-on-primary border-village-focus" : "border-village-border bg-village-base hover:bg-village-hover"}`}>{label(part)}</button>)}
@@ -194,10 +194,20 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
               };
               return <button type="button" key={choice} aria-pressed={active || (previewPart?.component === key && previewPart.variant === choice)}
                 aria-label={`${label(choice)}${locked ? `, locked, ${AVATAR_VARIANT_PRICE} ${avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)}` : ", available"}`}
-                onClick={() => { setError(""); if (!locked) setOption(key, [choice]); else setPreviewPart({ component: key, variant: choice, first: choices[0] }); }}
+                onClick={() => {
+                  setError("");
+                  if (!locked) { setOption(key, [choice]); return; }
+                  setPreviewPart(null);
+                  if (firstAvatar) { setError("Save your starter avatar before buying extras."); return; }
+                  if (coins < AVATAR_VARIANT_PRICE) {
+                    setError(`Need ${AVATAR_VARIANT_PRICE} ${avatarCurrencyName(theme, AVATAR_VARIANT_PRICE)} · You have ${coins}`);
+                    return;
+                  }
+                  setPreviewPart({ component: key, variant: choice, first: choices[0] });
+                }}
                 disabled={buying || saving || firstAvatar === undefined}
-                className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl border p-2 text-center text-xs transition-colors ${previewPart?.component === key && previewPart.variant === choice ? "border-village-primary bg-village-hover" : active ? "border-village-focus bg-village-hover" : "border-village-border bg-village-base hover:border-village-focus"}`}>
-                <span className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-village-hover">
+                className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl border p-2 text-center text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-village-focus ${previewPart?.component === key && previewPart.variant === choice ? "border-village-primary bg-village-hover" : active ? "border-village-focus bg-village-hover" : "border-village-border bg-village-base hover:border-village-focus"}`}>
+                <span className="relative flex h-20 w-20 max-w-full items-center justify-center overflow-hidden rounded-xl bg-village-hover">
                   <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(thumbnailConfig)} size={76} className={locked ? "grayscale" : ""}/>
                   {locked && <span className="absolute right-0.5 top-0.5 rounded-full bg-village-base p-1 text-village-star"><Lock size={13}/></span>}
                 </span>
