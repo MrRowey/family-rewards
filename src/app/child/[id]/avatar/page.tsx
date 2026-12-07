@@ -109,7 +109,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
       const response = await fetch(firstAvatar ? "/api/kiosk/avatar" : `/api/children/${id}/avatar`, {
         method: firstAvatar ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ childId: id, theme, config: equippedConfig }),
+        body: JSON.stringify(firstAvatar ? { childId: id, theme, config: equippedConfig } : { theme, config: equippedConfig }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not save your avatar.");
