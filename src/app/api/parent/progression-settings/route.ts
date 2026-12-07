@@ -33,10 +33,12 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid XP or coin configuration" }, { status: 400 });
   const current = await prisma.familyConfig.findFirst({ select: { id: true } });
   if (!current) return NextResponse.json({ error: "Family not configured" }, { status: 409 });
-  await prisma.familyConfig.update({ where: { id: current.id }, data: parsed.data });
-  await prisma.auditLog.create({ data: {
+  await prisma.$transaction(async tx => {
+    await tx.familyConfig.update({ where: { id: current.id }, data: parsed.data });
+    await tx.auditLog.create({ data: {
     actor: "Parent", actorType: "PARENT", action: "CHANGED_PROGRESSION_SETTINGS",
     details: `New chore XP multiplier range ${parsed.data.xpMinMultiplier}–${parsed.data.xpMaxMultiplier}; coins per level ${parsed.data.coinsPerLevel}; milestone bonus ${parsed.data.milestoneBonusCoins}. Prospective only.`,
-  } });
+    } });
+  });
   return NextResponse.json({ success: true, ...parsed.data });
 }

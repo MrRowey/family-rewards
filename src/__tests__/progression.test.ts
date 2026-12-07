@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { getTodayDate } from "@/lib/domain/dates";
+import { describe, expect, it, vi } from "vitest";
 import { ACHIEVEMENTS, getProgress, longestDailyStreak, xpRequiredForLevel, rollChoreXp } from "@/lib/progression";
 
 describe("avatar progression", () => {
@@ -51,5 +52,27 @@ describe("avatar progression", () => {
       new Date("2026-11-15T12:00:00Z"),
     ])).toBe(3);
     expect(longestDailyStreak([])).toBe(0);
+  });
+});
+
+ describe("UK calendar boundaries", () => {
+  it("normalises British summer midnight and winter midnight to the correct calendar date", () => {
+    vi.useFakeTimers();
+    try {
+      for (const [instant, expected] of [
+        ["2026-07-01T22:59:59Z", "2026-07-01"],
+        ["2026-07-01T23:00:00Z", "2026-07-02"],
+        ["2026-12-01T23:59:59Z", "2026-12-01"],
+        ["2026-12-02T00:00:00Z", "2026-12-02"],
+      ]) {
+        vi.setSystemTime(new Date(instant));
+        expect(getTodayDate().toISOString()).toBe(expected + "T00:00:00.000Z");
+      }
+    } finally { vi.useRealTimers(); }
+  });
+  it("counts thirty consecutive normalised dates across the autumn clock change", () => {
+    const days = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 9, 10 + i)));
+    expect(longestDailyStreak([...days, days[0]])).toBe(30);
+    expect(longestDailyStreak(days.filter((_, i) => i !== 15))).toBe(15);
   });
 });
