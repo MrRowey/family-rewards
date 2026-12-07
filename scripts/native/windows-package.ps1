@@ -3,7 +3,7 @@ param([Parameter(Mandatory=$true)][string]$PostgresRoot,
       [Parameter(Mandatory=$true)][string]$Output)
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows required' }
-$node = (Get-Command node -CommandType Application).Source
+$node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 if ((& $node -p "process.arch + ':' + process.versions.node.split('.')[0]") -ne 'x64:24') { throw 'Node 24 x64 required' }
 $Output = [IO.Path]::GetFullPath($Output)
 if (Test-Path $Output) { throw 'Output must not exist' }
@@ -17,7 +17,11 @@ foreach ($dir in @('.next/standalone','.next/static','public','node_modules','pr
 New-Item -ItemType Directory -Path $Output | Out-Null
 foreach ($dir in @('runtime','app','migration')) { New-Item -ItemType Directory -Path (Join-Path $Output $dir) | Out-Null }
 Copy-Item $node "$Output/runtime/node.exe"
-Copy-Item "$PostgresRoot" "$Output/postgres" -Recurse
+New-Item -ItemType Directory "$Output/postgres" | Out-Null
+# Never copy the build host database cluster or its credentials.
+foreach ($dir in @("bin","lib","share")) {
+    Copy-Item (Join-Path $PostgresRoot $dir) "$Output/postgres" -Recurse -Force
+}
 Copy-Item '.next/standalone/*' "$Output/app" -Recurse -Force
 Copy-Item '.next/static' "$Output/app/.next/static" -Recurse -Force
 Copy-Item 'public' "$Output/app/public" -Recurse -Force
