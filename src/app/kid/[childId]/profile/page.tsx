@@ -54,14 +54,18 @@ export default function ChildProfilePage({ params }: { params: Promise<{ childId
         setChild(nextChild);
         setData(nextProgress);
         // Claim notifications only on a deliberate profile entry, never during approval.
-        const claimed = await fetch("/api/kiosk/achievements/celebrations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ childId }),
-        });
-        if (claimed.ok) {
-          const result = await claimed.json() as Celebration;
-          if (active && result.achievements.length > 0) setNotice(result);
+        try {
+          const claimed = await fetch("/api/kiosk/achievements/celebrations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ childId }),
+          });
+          if (claimed.ok) {
+            const result = await claimed.json() as Celebration;
+            if (active && result.achievements.length > 0) setNotice(result);
+          }
+        } catch {
+          // Celebration delivery is optional; the loaded profile remains usable.
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load this profile.");
@@ -169,10 +173,13 @@ export default function ChildProfilePage({ params }: { params: Promise<{ childId
       </>}
     </div>
 
-    {notice && <output aria-live="polite"
-      className={`pointer-events-none fixed right-4 top-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-village-star bg-village-card p-4 shadow-2xl ${config.reducedMotion ? "" : "animate-in fade-in slide-in-from-top-4"}`}>
+    <output aria-live="polite" aria-atomic="true" className="sr-only">
+      {notice ? `Achievement unlocked! ${notice.achievements.map(item => item.title).join(", ")}. +${notice.achievements.length * notice.rewardPerBadge} ${avatarCurrencyName(child?.avatarTheme, notice.achievements.length * notice.rewardPerBadge)}` : ""}
+    </output>
+    {notice && <div aria-hidden="true"
+      className={`pointer-events-none fixed right-4 top-4 z-40 w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-village-star bg-village-card p-4 shadow-2xl ${config.reducedMotion ? "" : "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-4"}`}>
       <div className="flex items-center gap-3"><span aria-hidden="true" className="text-3xl">🎉</span>
-        <div><strong className="text-lg text-village-star">Achievement Unlocked!</strong>
+        <div className="min-w-0 wrap-break-word"><strong className="text-lg text-village-star">Achievement Unlocked!</strong>
           <p className="mt-1 text-sm text-village-text">
             {notice.achievements.length === 1
               ? `${notice.achievements[0].icon} ${notice.achievements[0].title}`
@@ -181,6 +188,6 @@ export default function ChildProfilePage({ params }: { params: Promise<{ childId
           <p className="mt-1 text-sm font-semibold text-village-star">+{notice.achievements.length * notice.rewardPerBadge} {avatarCurrencyName(child?.avatarTheme, notice.achievements.length * notice.rewardPerBadge)} in achievement rewards</p>
         </div>
       </div>
-    </output>}
+    </div>}
   </main>;
 }
