@@ -94,7 +94,7 @@ export default function AvatarDisplay({
   if (!avatarSvg) {
     return (
       <div
-        style={{ width: size, height: size, fontSize: size * 0.55 }}
+        style={{ width: size, maxWidth: "100%", aspectRatio: "1 / 1", fontSize: size * 0.55 }}
         className={`flex items-center justify-center rounded-2xl bg-village-hover border border-village-border select-none ${className}`}
       >
         {fallbackEmoji}
@@ -104,8 +104,8 @@ export default function AvatarDisplay({
 
   return (
     <div
-      style={{ width: size, height: size }}
-      className={`relative rounded-2xl overflow-hidden shrink-0 flex items-center justify-center select-none ${milestoneHalo ? "border-4 border-amber-400 shadow-lg shadow-amber-500/50" : ""} ${className}`}
+      style={{ width: size, maxWidth: "100%", aspectRatio: "1 / 1" }}
+      className={`relative rounded-2xl shrink-0 flex items-center justify-center select-none ${milestoneHalo ? "border-4 border-amber-400 shadow-lg shadow-amber-500/50" : ""} ${className}`}
     >
       <Image
         src={avatarSvg}

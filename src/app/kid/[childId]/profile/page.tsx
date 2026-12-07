@@ -109,7 +109,7 @@ export default function ChildProfilePage({ params }: { params: Promise<{ childId
       {child && data && <>
         <div className="grid gap-4 md:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)]">
           <section aria-label="My avatar" className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-village-focus bg-village-card p-6 text-center">
-            <div className="flex h-52 w-52 items-center justify-center rounded-3xl bg-village-base p-4 ring-2 ring-village-focus sm:h-60 sm:w-60">
+            <div className="flex aspect-square w-52 max-w-full items-center justify-center rounded-3xl bg-village-base p-4 ring-2 ring-village-focus sm:w-60">
               {child.avatarConfig ? <AvatarDisplay theme={child.avatarTheme} config={child.avatarConfig} seed={child.id} fallbackEmoji={child.avatar} size={184} /> :
                 child.avatar.startsWith("/") ? <Image src={child.avatar} alt="Your avatar" width={184} height={184} unoptimized className="h-44 w-44 rounded-2xl object-contain"/> :
                 <span aria-label="Your current avatar" className="text-7xl">{child.avatar || "🦁"}</span>}

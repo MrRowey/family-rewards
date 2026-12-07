@@ -128,7 +128,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
     
     <div className="w-full max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 pt-5">
       <section className="lg:col-span-4 lg:sticky lg:top-5 lg:self-start rounded-3xl bg-village-card border border-village-focus p-5 flex flex-col items-center gap-5">
-        <div className="w-64 h-64 max-w-full rounded-3xl border-4 border-village-focus bg-village-base p-4 flex items-center justify-center">
+        <div className="w-64 aspect-square max-w-full rounded-3xl border-4 border-village-focus bg-village-base p-4 flex items-center justify-center">
           <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(previewConfig)} size={200}/>
         </div>
         <h2 className="text-lg font-black">{selected.name}</h2>
@@ -207,7 +207,7 @@ export default function AvatarCreatorPage({ params }: { params: Promise<{ id: st
                 }}
                 disabled={buying || saving || firstAvatar === undefined}
                 className={`relative flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl border p-2 text-center text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-village-focus ${previewPart?.component === key && previewPart.variant === choice ? "border-village-primary bg-village-hover" : active ? "border-village-focus bg-village-hover" : "border-village-border bg-village-base hover:border-village-focus"}`}>
-                <span className="relative flex h-20 w-20 max-w-full items-center justify-center overflow-hidden rounded-xl bg-village-hover">
+                <span className="relative flex aspect-square w-20 max-w-full items-center justify-center rounded-xl bg-village-hover">
                   <AvatarDisplay theme={theme} seed={id} config={JSON.stringify(thumbnailConfig)} size={76} className={locked ? "grayscale" : ""}/>
                   {locked && <span className="absolute right-0.5 top-0.5 rounded-full bg-village-base p-1 text-village-star"><Lock size={13}/></span>}
                 </span>
