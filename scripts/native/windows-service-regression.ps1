@@ -87,7 +87,7 @@ try {
         if ($restarted.ProcessId -eq $starting.ProcessId) { throw 'Expected a fresh service host' }
         if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Startup interruption changed configuration' }
         Write-Host 'PASS: existing installation restarts healthy after interrupted startup'
-    } else if ($DatabaseFailure) {
+    } elseif ($DatabaseFailure) {
         # Separate fresh service: independent SCM recovery budget and cluster.
         $fixtureData = Join-Path $serviceDataRoot 'data'
         $configPath = Join-Path $fixtureData 'poc-config.json'
