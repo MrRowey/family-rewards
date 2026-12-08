@@ -40,7 +40,59 @@ function Invoke-Checked([string]$Exe,[string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Command failed: $Exe" }
 }
-function New-Secret { (& $node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))") }
+# Independent 256-bit secrets, without subprocess output or command-line secrets.
+function New-Secret {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($bytes)
+        return [BitConverter]::ToString($bytes).Replace('-','').ToLowerInvariant()
+    } finally { $rng.Dispose(); [Array]::Clear($bytes,0,$bytes.Length) }
+}
+function Assert-Credentials($value) {
+    if ($value.password -isnot [string] -or $value.jwt -isnot [string] -or
+        $value.password -cnotmatch '^[a-f0-9]{64}$' -or $value.jwt -cnotmatch '^[a-f0-9]{64}$' -or
+        $value.password -ceq $value.jwt) { throw 'Invalid installation credentials' }
+}
+# DPAPI machine scope protects at rest; private service ACLs remain essential.
+# Bind the ciphertext to this installation identity and database port.
+function Get-CredentialEntropy {
+    return ,([Text.Encoding]::UTF8.GetBytes("LHV/native/v1/$($identity.User.Value)/$DbPort"))
+}
+function Save-Credentials($value) {
+    Assert-Credentials $value
+    $stored = $value
+    if ($stopSignal) {
+        Add-Type -AssemblyName System.Security
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($value | ConvertTo-Json -Compress))
+        try {
+            $protected = [Security.Cryptography.ProtectedData]::Protect($bytes,(Get-CredentialEntropy),[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            $stored = @{ version=1; dbPort=$DbPort; protectedCredentials=[Convert]::ToBase64String($protected) }
+        } finally { [Array]::Clear($bytes,0,$bytes.Length) }
+    }
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($stored | ConvertTo-Json -Compress))
+    try {
+        $file = [IO.File]::Open($state,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        try { $file.Write($bytes,0,$bytes.Length); $file.Flush($true) } finally { $file.Dispose() }
+    } finally { [Array]::Clear($bytes,0,$bytes.Length) }
+}
+function Read-Credentials {
+    $stored = Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
+    if ($stored.dbPort -ne $DbPort) { throw 'Database port must match original configuration' }
+    if (!$stopSignal) { Assert-Credentials $stored; return $stored }
+    if ($stored.version -ne 1 -or $stored.protectedCredentials -isnot [string] -or
+        $stored.PSObject.Properties['password'] -or $stored.PSObject.Properties['jwt']) { throw 'Protected service credentials required; legacy service data needs explicit recovery' }
+    Add-Type -AssemblyName System.Security
+    $bytes = $null
+    try {
+        $bytes = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($stored.protectedCredentials),(Get-CredentialEntropy),[Security.Cryptography.DataProtectionScope]::LocalMachine)
+        $value = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+        Assert-Credentials $value
+        if ($value.dbPort -ne $DbPort) { throw 'Protected database port differs' }
+        return $value
+    } catch { throw 'Protected service credentials invalid or unavailable; refusing startup' }
+    finally { if ($null -ne $bytes) { [Array]::Clear($bytes,0,$bytes.Length) } }
+}
 function Assert-PortFree([int]$Port) {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
     $listener.Server.ExclusiveAddressUse = $true
@@ -76,19 +128,23 @@ if (!$preExisting) {
     $sid = $identity.User.Value
     Invoke-Checked 'icacls.exe' @($DataDirectory,'/inheritance:r','/grant:r',("*${sid}:(OI)(CI)F"),'*S-1-5-18:(OI)(CI)F')
     $cfg = @{ password=(New-Secret); jwt=(New-Secret); dbPort=$DbPort }
-    $cfg | ConvertTo-Json | Set-Content -LiteralPath $state -Encoding UTF8
+    Save-Credentials $cfg
     $pw = Join-Path $DataDirectory 'init-password.txt'
     try {
-        [IO.File]::WriteAllText($pw,$cfg.password)
+        $pwBytes = [Text.Encoding]::UTF8.GetBytes($cfg.password)
+        try {
+            $pwFile = [IO.File]::Open($pw,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+            try { $pwFile.Write($pwBytes,0,$pwBytes.Length); $pwFile.Flush($true) } finally { $pwFile.Dispose() }
+        } finally { [Array]::Clear($pwBytes,0,$pwBytes.Length) }
         Invoke-Checked "$bin/initdb.exe" @('-D',$db,'-U','lhv_poc','--auth-host=scram-sha-256','--auth-local=scram-sha-256',"--pwfile=$pw",'--encoding=UTF8')
-    } finally { Remove-Item -LiteralPath $pw -ErrorAction SilentlyContinue }
+    } finally { if (Test-Path -LiteralPath $pw) { Remove-Item -LiteralPath $pw -ErrorAction Stop } }
     New-Item -ItemType Directory "$DataDirectory/uploads" | Out-Null
 } else {
     if (!(Test-Path $state) -or !(Test-Path "$db/PG_VERSION")) { throw 'Unknown or incomplete data directory; refusing reuse' }
-    $cfg = Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
-    if ($cfg.dbPort -ne $DbPort) { throw 'Database port must match original configuration' }
+    if (Test-Path -LiteralPath (Join-Path $DataDirectory 'init-password.txt')) { throw 'Interrupted credential initialization; refusing reuse' }
+    $cfg = Read-Credentials
 }
-if ($cfg.password -notmatch '^[a-f0-9]{64}$' -or $cfg.jwt -notmatch '^[a-f0-9]{64}$') { throw 'Invalid configuration' }
+Assert-Credentials $cfg
 # A PID file alone is not proof of process ownership.
 function Get-DatabaseStatus {
     & "$bin/pg_ctl.exe" -D $db status *> $null

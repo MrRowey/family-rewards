@@ -124,7 +124,21 @@ try {
             return $result
         }
         try {
-            $env:PGPASSWORD = (Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json).password
+            # Only this disposable, explicitly ACL-authorised admin fixture decrypts
+            # machine-bound credentials to verify real authenticated SQL persistence.
+            $raw = Get-Content -LiteralPath $configPath -Raw
+            $stored = $raw | ConvertFrom-Json
+            if ($stored.version -ne 1 -or $stored.dbPort -ne $dbPort -or
+                $stored.PSObject.Properties['password'] -or $stored.PSObject.Properties['jwt']) { throw 'Protected credential envelope missing' }
+            $entropy = [Text.Encoding]::UTF8.GetBytes("LHV/native/v1/$serviceSid/$dbPort")
+            $clear = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($stored.protectedCredentials),$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            try { $credentials = [Text.Encoding]::UTF8.GetString($clear) | ConvertFrom-Json }
+            finally { [Array]::Clear($clear,0,$clear.Length) }
+            if ($credentials.password -cnotmatch '^[a-f0-9]{64}$' -or $credentials.jwt -cnotmatch '^[a-f0-9]{64}$' -or $credentials.password -ceq $credentials.jwt -or
+                $raw.Contains($credentials.password) -or $raw.Contains($credentials.jwt) -or (Test-Path -LiteralPath (Join-Path $fixtureData 'init-password.txt'))) { throw 'Credential generation or at-rest protection failed' }
+            $env:PGPASSWORD = $credentials.password
+            $credentials = $null
+            Write-Host 'PASS: distinct 256-bit secrets, DPAPI envelope and temporary password cleanup'
             $configHash = (Get-FileHash -LiteralPath $configPath).Hash
             [void](Sql @'
 INSERT INTO "Child" ("id","name","dob","stars") VALUES ('ci-db-child','Regression child','2018-01-01',17);
