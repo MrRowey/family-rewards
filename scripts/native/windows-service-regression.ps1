@@ -1,5 +1,5 @@
 # Disposable elevated GitHub-hosted Windows runner only.
-param([Parameter(Mandatory=$true)][string]$Bundle,[switch]$DatabaseFailure)
+param([Parameter(Mandatory=$true)][string]$Bundle,[switch]$DatabaseFailure,[switch]$StartupInterruption)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_RUN_ID -notmatch '^[0-9]+$') { throw 'CI only' }
 $name = "LhvNativeCI$env:GITHUB_RUN_ID"
@@ -7,12 +7,14 @@ $target = Join-Path $env:ProgramFiles $name
 $serviceDataRoot = Join-Path $env:ProgramData $name
 $appPort = 33313
 $dbPort = 55443
-if ($DatabaseFailure) {
-    $name += '2'
+if ($DatabaseFailure -and $StartupInterruption) { throw 'Select one fixture mode' }
+if ($DatabaseFailure -or $StartupInterruption) {
+    $name += $(if ($StartupInterruption) { '3' } else { '2' })
     $target = Join-Path $env:ProgramFiles $name
     $serviceDataRoot = Join-Path $env:ProgramData $name
     $appPort = 33314
     $dbPort = 55444
+    if ($StartupInterruption) { $appPort = 33315; $dbPort = 55445 }
 }
 if ((Test-Path $target) -or (Test-Path $serviceDataRoot) -or (Get-Service -Name $name -ErrorAction SilentlyContinue)) { throw 'Fixture exists' }
 Copy-Item -LiteralPath $Bundle -Destination $target -Recurse
@@ -52,7 +54,40 @@ try {
     Write-Host 'PASS: controlled SCM stop releases both ports'
     Start-Service -Name $name
     $second = Wait-Healthy
-    if ($DatabaseFailure) {
+    if ($StartupInterruption) {
+        # Existing, fully initialised installation; never interrupt initdb.
+        Stop-Service -Name $name
+        Assert-NoListener $appPort
+        Assert-NoListener $dbPort
+        $data = Join-Path $serviceDataRoot 'data'
+        $config = Join-Path $data 'poc-config.json'
+        $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        foreach ($path in @($data,$config)) {
+            & takeown.exe /F $path /A
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture ownership failed' }
+            if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Fixture reparse point refused' }
+            & icacls.exe $path /grant ("*" + $runnerSid + ":R")
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture read access failed' }
+        }
+        $configHash = (Get-FileHash -LiteralPath $config).Hash
+        # Request stop as soon as SCM reports Running, which precedes HTTP
+        # readiness. Confirm readiness was not reached before the request.
+        Start-Service -Name $name
+        $starting = ServiceInfo
+        if ($starting.State -ne 'Running' -or !$starting.ProcessId) { throw 'SCM did not enter startup state' }
+        if (Get-NetTCPConnection -State Listen -LocalPort $appPort -ErrorAction SilentlyContinue) { throw 'Startup interruption window missed' }
+        Stop-Service -Name $name
+        Assert-NoListener $appPort
+        Assert-NoListener $dbPort
+        Start-Sleep -Seconds 35
+        if ((Get-Service -Name $name).Status -ne 'Stopped') { throw 'Interrupted startup unexpectedly restarted' }
+        Write-Host 'PASS: intentional stop during pre-readiness startup releases both ports and remains stopped'
+        Start-Service -Name $name
+        $restarted = Wait-Healthy
+        if ($restarted.ProcessId -eq $starting.ProcessId) { throw 'Expected a fresh service host' }
+        if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Startup interruption changed configuration' }
+        Write-Host 'PASS: existing installation restarts healthy after interrupted startup'
+    } else if ($DatabaseFailure) {
         # Separate fresh service: independent SCM recovery budget and cluster.
         $fixtureData = Join-Path $serviceDataRoot 'data'
         $configPath = Join-Path $fixtureData 'poc-config.json'
