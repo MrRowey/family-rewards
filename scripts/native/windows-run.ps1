@@ -1,10 +1,19 @@
-# Internal proof of concept only; no services, firewall changes or Docker access.
+# Internal proof of concept; foreground or SCM-supervised, no firewall changes or Docker access.
 param([Parameter(Mandatory=$true)][string]$DataDirectory,
       [ValidateRange(1024,65535)][int]$AppPort=3301,
       [ValidateRange(1024,65535)][int]$DbPort=55432,
       [switch]$AcknowledgeUnsigned,
-      [switch]$SmokeTest)
+      [switch]$SmokeTest,
+      [string]$ServiceStopEvent)
 $ErrorActionPreference = 'Stop'
+$stopSignal = $null
+if ($ServiceStopEvent) {
+    if ($SmokeTest -or $ServiceStopEvent -notmatch '^Local\\LhvStop-[a-f0-9]{32}$') { throw 'Invalid service stop event' }
+    $stopSignal = [Threading.EventWaitHandle]::OpenExisting($ServiceStopEvent)
+}
+function Test-ServiceStop {
+    return ($null -ne $stopSignal -and $stopSignal.WaitOne(0))
+}
 if (!$AcknowledgeUnsigned) { throw 'Unsigned experimental software. Verify source and acknowledge explicitly before running.' }
 if ($AppPort -eq $DbPort) { throw 'Ports must differ' }
 $root = $PSScriptRoot
@@ -34,6 +43,7 @@ try {
     throw 'Another launcher already owns this installation (exclusive lock unavailable).'
 }
 try {
+if (Test-ServiceStop) { return }
 Assert-PortFree $AppPort
 $state = Join-Path $DataDirectory 'poc-config.json'
 $db = Join-Path $DataDirectory 'database'
@@ -178,6 +188,7 @@ foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NO
     $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 try {
+    if (Test-ServiceStop) { return }
     Assert-SafeDatabasePid
     if ((Get-DatabaseStatus) -eq 0) {
         $ownedPid = Get-OwnedDatabaseProcess
@@ -190,6 +201,7 @@ try {
         $ownedPid = Wait-OwnedDatabaseProcess
     }
     $started = $true
+    if (Test-ServiceStop) { return }
     $env:DATABASE_URL = "postgresql://lhv_poc:$($cfg.password)@127.0.0.1:${DbPort}/postgres?schema=public"
     $env:JWT_SECRET = $cfg.jwt
     $env:UPLOAD_DIR = "$DataDirectory/uploads"
@@ -200,18 +212,38 @@ try {
     $env:PORT = "$AppPort"
     Push-Location "$root/migration"
     try { Invoke-Checked $node @('scripts/migrate-safe.mjs') } finally { Pop-Location }
+    if (Test-ServiceStop) { return }
     $appJob = [Lhv.Native.AppJob]::Create()
     $app = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory "$root/app" -PassThru -NoNewWindow
     [Lhv.Native.AppJob]::Assign($appJob,$app.Handle)
     $healthy = $false
     for ($i=0; $i -lt 60; $i++) {
+        if (Test-ServiceStop) { return }
         if ($app.HasExited) { throw 'Application exited' }
         try { if ((Invoke-WebRequest "http://127.0.0.1:$AppPort/api/health" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $healthy=$true; break } } catch {}
         Start-Sleep -Seconds 1
     }
     if (!$healthy) { throw 'Health check failed' }
     Write-Host "Healthy at http://127.0.0.1:$AppPort"
-    if (!$SmokeTest) { $app.WaitForExit(); if ($app.ExitCode -ne 0) { throw 'Application failed' } }
+    if ($stopSignal) {
+        $misses = 0
+        while (!(Test-ServiceStop)) {
+            if ($app.WaitForExit(1000)) { throw 'Service application exited unexpectedly' }
+            if (Test-ServiceStop) { break }
+            # Recover a failed database even if Node is still alive.
+            if ((Get-DatabaseStatus) -ne 0) { throw 'Service database exited unexpectedly' }
+            try {
+                if ((Invoke-WebRequest "http://127.0.0.1:$AppPort/api/health" -UseBasicParsing -TimeoutSec 2).StatusCode -ne 200) { throw 'Unhealthy response' }
+                $misses = 0
+            } catch {
+                $misses++
+                if ($misses -ge 5) { throw 'Service health checks repeatedly failed' }
+            }
+        }
+    } elseif (!$SmokeTest) {
+        $app.WaitForExit()
+        if ($app.ExitCode -ne 0) { throw 'Application failed' }
+    }
 } finally {
     try {
         try {
@@ -239,4 +271,5 @@ try {
 }
 } finally {
     $lock.Dispose()
+    if ($stopSignal) { $stopSignal.Dispose() }
 }

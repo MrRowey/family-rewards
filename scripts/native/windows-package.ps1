@@ -31,5 +31,10 @@ Copy-Item 'prisma.config.ts','package.json','package-lock.json' "$Output/migrati
 New-Item -ItemType Directory "$Output/migration/scripts" | Out-Null
 Copy-Item 'scripts/migrate-safe.mjs' "$Output/migration/scripts"
 Copy-Item 'scripts/native/windows-run.ps1' "$Output/run.ps1"
+$csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+if (!(Test-Path -LiteralPath $csc)) { throw 'Installed .NET Framework compiler required' }
+& $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll "/out:$Output/LhvService.exe" 'scripts/native/windows-service-host.cs'
+if ($LASTEXITCODE -ne 0) { throw 'Service host compilation failed' }
+Copy-Item 'scripts/native/windows-service-install.ps1' "$Output/install-service.ps1"
 Copy-Item 'docs/26.12.0-native-windows-poc.md' "$Output/README.md"
 Write-Host 'Internal proof-of-concept bundle created. Not cleared for public redistribution.'

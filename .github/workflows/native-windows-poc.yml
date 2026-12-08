@@ -73,3 +73,7 @@ jobs:
               Get-Content -LiteralPath $file -Tail 80
             }
           }
+      - name: Native SCM service lifecycle
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"
