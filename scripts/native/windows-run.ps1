@@ -63,7 +63,15 @@ $state = Join-Path $DataDirectory 'poc-config.json'
 $db = Join-Path $DataDirectory 'database'
 if (!$preExisting) {
     Assert-PortFree $DbPort
-    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $sid = $identity.User.Value
+    if ($stopSignal) {
+        # The SCM service SID is the dedicated identity used for data ACLs.
+        $serviceName = Split-Path (Split-Path $DataDirectory -Parent) -Leaf
+        if ($serviceName -notmatch '^LhvNative(?:CI[0-9]+)?$') { throw 'Invalid service data root' }
+        $sid = ([Security.Principal.NTAccount]::new("NT SERVICE\$serviceName")).Translate([Security.Principal.SecurityIdentifier]).Value
+        if ($sid -notin @($identity.Groups | ForEach-Object { $_.Value })) { throw 'Dedicated service SID missing from token' }
+    }
     Invoke-Checked 'icacls.exe' @($DataDirectory,'/inheritance:r','/grant:r',("*${sid}:(OI)(CI)F"),'*S-1-5-18:(OI)(CI)F')
     $cfg = @{ password=(New-Secret); jwt=(New-Secret); dbPort=$DbPort }
     $cfg | ConvertTo-Json | Set-Content -LiteralPath $state -Encoding UTF8

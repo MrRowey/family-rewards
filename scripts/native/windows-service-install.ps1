@@ -40,6 +40,14 @@ $result = Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Argument
 }
 if ($result.ReturnValue -ne 0) { throw "SCM registration failed: $($result.ReturnValue)" }
 try {
+    # A restricted service SID adds a per-service access boundary to LocalService.
+    # Resolve only after SCM registration, before the first start.
+    Checked 'sc.exe' @('sidtype',$Name,'restricted')
+    $serviceSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$Name")).Translate([Security.Principal.SecurityIdentifier]).Value
+    # Replace the shared LocalService grants with the dedicated SID.
+    Checked 'icacls.exe' @($expected,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)RX"))
+    Checked 'icacls.exe' @("$expected\*",'/reset','/T','/Q')
+    Checked 'icacls.exe' @($serviceDataRoot,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)M"))
     # Two recovery attempts, then stop rather than loop forever on broken data.
     Checked 'sc.exe' @('failure',$Name,'reset=','86400','actions=','restart/10000/restart/30000/none/0')
     Checked 'sc.exe' @('failureflag',$Name,'1')
@@ -49,5 +57,5 @@ try {
     & sc.exe delete $Name
     throw
 }
-Write-Host "Registered $Name (Automatic, LocalService). Start explicitly with Start-Service."
+Write-Host "Registered $Name (Automatic, LocalService with restricted service SID). Start explicitly with Start-Service."
 Write-Host "Data will be initialised at $data; no existing family was imported."

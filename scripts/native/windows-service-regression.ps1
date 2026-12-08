@@ -44,6 +44,19 @@ try {
     & "$target/install-service.ps1" -Name $name -AppPort $appPort -DbPort $dbPort -AcknowledgeUnsigned
     $registered = ServiceInfo
     if ($registered.StartMode -ne 'Auto' -or $registered.StartName -notmatch 'LocalService$') { throw 'Incorrect service configuration' }
+    $serviceSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$name")).Translate([Security.Principal.SecurityIdentifier]).Value
+    function Assert-ServiceAcl([string]$path,[bool]$writable) {
+        $acl = Get-Acl -LiteralPath $path
+        $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+        if (@($rules | Where-Object { $_.IdentityReference.Value -eq 'S-1-5-19' -and $_.AccessControlType -eq 'Allow' }).Count) { throw 'Shared LocalService ACL grant remains' }
+        $grant = @($rules | Where-Object { $_.IdentityReference.Value -eq $serviceSid -and $_.AccessControlType -eq 'Allow' })
+        if (!$grant.Count) { throw 'Dedicated service SID ACL missing' }
+        $writeMask = [Security.AccessControl.FileSystemRights]::WriteData
+        if ([bool](@($grant | Where-Object { $_.FileSystemRights -band $writeMask }).Count) -ne $writable) { throw 'Unexpected dedicated service write access' }
+    }
+    Assert-ServiceAcl $target $false
+    Assert-ServiceAcl $serviceDataRoot $true
+    Write-Host 'PASS: dedicated service SID ACLs on installation and data roots'
     Write-Host 'PASS: SCM registration and automatic LocalService configuration'
     Start-Service -Name $name
     $first = Wait-Healthy
