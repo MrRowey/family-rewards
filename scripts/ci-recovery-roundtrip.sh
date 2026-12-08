@@ -210,7 +210,8 @@ sudo bash "$tmp/scripts/setup-update-channel.sh" "$source_dir"
 sudo node "$tmp/scripts/stage-update.mjs" "$source_dir/update-channel/status" 26.12.0 "$tmp/manifest.json" "$checksum"
 channel=(sudo docker compose --env-file .env -f compose.release.yml -f compose.updates.yml)
 "${channel[@]}" exec -T app /nodejs/bin/node -e 'const fs=require("node:fs");const s=JSON.parse(fs.readFileSync("/run/lhv-status/status.json"));if(!s.available)process.exit(1);try{fs.writeFileSync("/run/lhv-status/status.json","bad");process.exit(2)}catch(e){if(!["EROFS","EACCES"].includes(e.code))throw e}'
-curl --fail -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/setup
+curl --fail -c "$tmp/setup.cookies" -H 'Content-Type: application/json' -d '{"acknowledged":true,"pin":"123456","children":[{"name":"Onboarding fixture","dob":"2018-01-01"}],"chores":[{"title":"Fixture chore","icon":"⭐","starValue":1,"minAge":0,"maxAge":18,"subSteps":[]}],"rewards":[{"title":"Fixture reward 1","starCost":5,"monthlyStock":1},{"title":"Fixture reward 2","starCost":5,"monthlyStock":1},{"title":"Fixture reward 3","starCost":5,"monthlyStock":1},{"title":"Fixture reward 4","starCost":5,"monthlyStock":1}]}' http://localhost:3000/api/setup
+curl --fail -b "$tmp/setup.cookies" http://localhost:3000/api/parent/update-status
 curl --fail -c "$tmp/parent.cookies" -H 'Content-Type: application/json' -d '{"pin":"123456"}' http://localhost:3000/api/auth/verify-pin
 endpoint=http://localhost:3000/api/parent/update-status
 body=$(printf '{"confirm":true,"checksum":"%s"}' "$checksum")

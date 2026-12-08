@@ -61,6 +61,16 @@ describe("PostgreSQL parent authentication", () => {
     try {
       const draft = { acknowledged: true, children: [{ name: "CI onboarding child", dob: "2015-01-01" }], chores: [{ title: "CI onboarding chore", icon: "⭐", starValue: 1, minAge: 0, maxAge: 18, subSteps: ["Test step"] }], rewards: Array.from({ length: 4 }, (_, i) => ({ title: "CI onboarding reward " + i, starCost: 5, monthlyStock: 1 })) };
       expect((await setup(request({ ...draft, acknowledged: false, pin: "1234" }))).status).toBe(400);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "Reward" ADD CONSTRAINT "ci_reject_onboarding_reward" CHECK ("title" NOT LIKE 'CI onboarding reward %') NOT VALID`);
+      try {
+        expect((await setup(request({ ...draft, pin: "1234" }))).status).toBe(500);
+        expect(await prisma.familyConfig.count()).toBe(0);
+        expect(await prisma.child.count({ where: { name: "CI onboarding child" } })).toBe(0);
+        expect(await prisma.task.count({ where: { title: "CI onboarding chore" } })).toBe(0);
+        expect(await prisma.reward.count({ where: { title: { startsWith: "CI onboarding reward " } } })).toBe(0);
+      } finally {
+        await prisma.$executeRawUnsafe('ALTER TABLE "Reward" DROP CONSTRAINT "ci_reject_onboarding_reward"');
+      }
       const responses = await Promise.all([setup(request({ ...draft, pin: "1234" })), setup(request({ ...draft, pin: "5678" }))]);
       expect(responses.find(r => r.status === 200)?.cookies.get("parent_session")?.value).toBeTruthy();
       expect(await prisma.child.count({ where: { name: "CI onboarding child" } })).toBe(1);
