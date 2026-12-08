@@ -79,6 +79,17 @@ try {
     & icacls.exe $fixtureData /grant ("*${runnerSid}:(OI)(CI)M")
     if ($LASTEXITCODE -ne 0) { throw 'CI fixture access failed' }
     $configPath = Join-Path $serviceDataRoot 'data\poc-config.json'
+    # Existing child ACLs may not inherit a newly added parent ACE. Grant
+    # access explicitly to the two fixture objects, without touching the DB.
+    $fixtureUploads = Join-Path $fixtureData 'uploads'
+    foreach ($fixtureObject in @($configPath,$fixtureUploads)) {
+        & takeown.exe /F $fixtureObject /A
+        if ($LASTEXITCODE -ne 0) { throw 'CI fixture object ownership failed' }
+        if ((Get-Item -LiteralPath $fixtureObject -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Fixture object reparse point refused' }
+        $grant = if ($fixtureObject -eq $fixtureUploads) { "*${runnerSid}:(OI)(CI)M" } else { "*${runnerSid}:R" }
+        & icacls.exe $fixtureObject /grant $grant
+        if ($LASTEXITCODE -ne 0) { throw 'CI fixture object access failed' }
+    }
     $uploadPath = Join-Path $serviceDataRoot 'data\uploads\service-crash-fixture.txt'
     Set-Content -LiteralPath $uploadPath -Value 'service crash persistence fixture'
     $configHash = (Get-FileHash -LiteralPath $configPath).Hash
