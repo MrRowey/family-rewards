@@ -33,7 +33,9 @@ Copy-Item 'scripts/migrate-safe.mjs' "$Output/migration/scripts"
 Copy-Item 'scripts/native/windows-run.ps1' "$Output/run.ps1"
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (!(Test-Path -LiteralPath $csc)) { throw 'Installed .NET Framework compiler required' }
-& $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll "/out:$Output/LhvService.exe" 'scripts/native/windows-service-host.cs'
+$source = Join-Path $PSScriptRoot 'windows-service-host.cs'
+$serviceExe = Join-Path $Output 'LhvService.exe'
+& $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll "/out:$serviceExe" $source
 if ($LASTEXITCODE -ne 0) { throw 'Service host compilation failed' }
 Copy-Item 'scripts/native/windows-service-install.ps1' "$Output/install-service.ps1"
 Copy-Item 'docs/26.12.0-native-windows-poc.md' "$Output/README.md"
