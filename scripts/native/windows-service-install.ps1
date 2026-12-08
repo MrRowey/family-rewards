@@ -32,18 +32,23 @@ Checked 'icacls.exe' @($serviceDataRoot,'/inheritance:r','/grant:r','*S-1-5-32-5
 $data = Join-Path $serviceDataRoot 'data'
 # Registry ImagePath is fully quoted; no credentials or shell interpolation.
 $image = '"{0}" {1} "{2}" {3} {4}' -f $exe,$Name,$data,$AppPort,$DbPort
-# Use WMI Create rather than shell quoting of sc.exe binPath.
+# WMI Create rejected the virtual account with return code 22. Register
+# the service initially as LocalService, then configure the virtual logon
+# through SCM itself before any start. No password is supplied.
 $result = Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Arguments @{
     Name=$Name; DisplayName="Little Heroes Village ($Name)"; PathName=$image
     ServiceType=[byte]16; ErrorControl=[byte]1; StartMode='Manual'
-    DesktopInteract=$false; StartName="NT SERVICE\$Name"; StartPassword=''
+    DesktopInteract=$false; StartName='NT AUTHORITY\LocalService'
 }
 if ($result.ReturnValue -ne 0) { throw "SCM registration failed: $($result.ReturnValue)" }
 try {
+    Checked 'sc.exe' @('sidtype',$Name,'unrestricted')
+    Checked 'sc.exe' @('config',$Name,'obj=',"NT SERVICE\$Name")
+    $configured = Get-CimInstance Win32_Service -Filter "Name='$Name'"
+    if ($configured.StartName -ne "NT SERVICE\$Name" -or $configured.State -ne 'Stopped') { throw 'Virtual service account configuration differs' }
     # A passwordless virtual account has its own user SID. Do not use a
     # write-restricted token: Windows PowerShell refused script execution
     # under that token in the previous CI run.
-    Checked 'sc.exe' @('sidtype',$Name,'unrestricted')
     $serviceSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$Name")).Translate([Security.Principal.SecurityIdentifier]).Value
     # Replace the shared LocalService grants with the dedicated SID.
     Checked 'icacls.exe' @($expected,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)RX"))
