@@ -15,8 +15,8 @@ if ((Get-Item -LiteralPath $expected).Attributes -band [IO.FileAttributes]::Repa
 $exe = Join-Path $expected 'LhvService.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Service executable missing' }
 if (Get-Service -Name $Name -ErrorAction SilentlyContinue) { throw 'Existing service refused' }
-$home = Join-Path $env:ProgramData $Name
-if (Test-Path -LiteralPath $home) { throw 'Existing service data refused; upgrade is not implemented' }
+$serviceDataRoot = Join-Path $env:ProgramData $Name
+if (Test-Path -LiteralPath $serviceDataRoot) { throw 'Existing service data refused; upgrade is not implemented' }
 # Require a fresh protected bundle. Only administrators and SYSTEM can write it;
 # the low-privilege service account receives read/execute access.
 function Checked([string]$program,[string[]]$arguments) {
@@ -27,9 +27,9 @@ function Checked([string]$program,[string[]]$arguments) {
 if (Get-ChildItem -LiteralPath $expected -Recurse -Force -Attributes ReparsePoint | Select-Object -First 1) { throw 'Bundle contains a reparse point' }
 Checked 'icacls.exe' @($expected,'/inheritance:r','/grant:r','*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-19:(OI)(CI)RX')
 Checked 'icacls.exe' @("$expected\*",'/reset','/T','/Q')
-[void](New-Item -ItemType Directory -Path $home)
-Checked 'icacls.exe' @($home,'/inheritance:r','/grant:r','*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-19:(OI)(CI)M')
-$data = Join-Path $home 'data'
+[void](New-Item -ItemType Directory -Path $serviceDataRoot)
+Checked 'icacls.exe' @($serviceDataRoot,'/inheritance:r','/grant:r','*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-19:(OI)(CI)M')
+$data = Join-Path $serviceDataRoot 'data'
 # Registry ImagePath is fully quoted; no credentials or shell interpolation.
 $image = '"{0}" {1} "{2}" {3} {4}' -f $exe,$Name,$data,$AppPort,$DbPort
 # Use WMI Create rather than shell quoting of sc.exe binPath.

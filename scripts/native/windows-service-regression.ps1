@@ -4,10 +4,10 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_RUN_ID -notmatch '^[0-9]+$') { throw 'CI only' }
 $name = "LhvNativeCI$env:GITHUB_RUN_ID"
 $target = Join-Path $env:ProgramFiles $name
-$home = Join-Path $env:ProgramData $name
+$serviceDataRoot = Join-Path $env:ProgramData $name
 $appPort = 33313
 $dbPort = 55443
-if ((Test-Path $target) -or (Test-Path $home) -or (Get-Service -Name $name -ErrorAction SilentlyContinue)) { throw 'Fixture exists' }
+if ((Test-Path $target) -or (Test-Path $serviceDataRoot) -or (Get-Service -Name $name -ErrorAction SilentlyContinue)) { throw 'Fixture exists' }
 Copy-Item -LiteralPath $Bundle -Destination $target -Recurse
 function ServiceInfo { Get-CimInstance Win32_Service -Filter "Name='$name'" }
 function Wait-Healthy([int]$previousPid=0) {
@@ -62,7 +62,7 @@ try {
     if ((Get-Service -Name $name).Status -ne 'Stopped') { throw 'Manual stop unexpectedly restarted service' }
     Write-Host 'PASS: intentional stop remains stopped'
 } finally {
-    if (Test-Path "$home/service.log") { Get-Content "$home/service.log" -Tail 80 }
+    if (Test-Path "$serviceDataRoot/service.log") { Get-Content "$serviceDataRoot/service.log" -Tail 80 }
     if (Get-Service -Name $name -ErrorAction SilentlyContinue) {
         Stop-Service -Name $name -ErrorAction Stop
         & sc.exe delete $name
