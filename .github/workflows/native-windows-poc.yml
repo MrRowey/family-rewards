@@ -57,3 +57,7 @@ jobs:
           $data = "$env:RUNNER_TEMP/lhv-native-data"
           & "$bundle/run.ps1" -DataDirectory $data -AcknowledgeUnsigned -SmokeTest
           & "$bundle/run.ps1" -DataDirectory $data -AcknowledgeUnsigned -SmokeTest
+      - name: Interrupted database recovery and family persistence
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-lifecycle-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -DataDirectory "$env:RUNNER_TEMP/lhv-lifecycle-data"
