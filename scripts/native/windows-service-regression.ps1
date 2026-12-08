@@ -35,6 +35,7 @@ try {
     & "$target/install-service.ps1" -Name $name -AppPort $appPort -DbPort $dbPort -AcknowledgeUnsigned
     $registered = ServiceInfo
     if ($registered.StartMode -ne 'Auto' -or $registered.StartName -notmatch 'LocalService$') { throw 'Incorrect service configuration' }
+    Write-Host 'PASS: SCM registration and automatic LocalService configuration'
     Start-Service -Name $name
     $first = Wait-Healthy
     Write-Host 'PASS: automatic LocalService registration and ordered healthy startup'

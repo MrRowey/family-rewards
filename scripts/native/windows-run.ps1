@@ -184,7 +184,7 @@ $ownedPid = $null
 $started = $false
 $app = $null
 $previousEnv = @{}
-foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT')) {
+foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT','JITI_FS_CACHE','JITI_CACHE_DIR')) {
     $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 try {
@@ -208,6 +208,10 @@ try {
     $env:COOKIE_SECURE = 'false'
     $env:NODE_ENV = 'production'
     $env:NEXT_TELEMETRY_DISABLED = '1'
+    # Prisma loads its TypeScript config through jiti. Never write generated
+    # code into the immutable Program Files bundle under the service identity.
+    $env:JITI_FS_CACHE = 'false'
+    $env:JITI_CACHE_DIR = Join-Path $DataDirectory 'jiti-cache'
     $env:HOSTNAME = '127.0.0.1'
     $env:PORT = "$AppPort"
     Push-Location "$root/migration"
