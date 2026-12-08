@@ -16,6 +16,15 @@ jobs:
         with:
           node-version: '24'
           architecture: x64
+      - name: Parse native PowerShell scripts
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts/native/*.ps1 | ForEach-Object {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
       - name: Install and build
         shell: pwsh
         env:
