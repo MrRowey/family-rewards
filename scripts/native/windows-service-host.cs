@@ -57,7 +57,9 @@ namespace Lhv.Native {
             info.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
                 Quote(Path.Combine(bundle, "run.ps1")) + " -DataDirectory " + Quote(data) +
                 " -AppPort " + appPort + " -DbPort " + dbPort +
-                " -AcknowledgeUnsigned -ServiceStopEvent " + Quote(eventName);
+                " -AcknowledgeUnsigned -ServiceStopEvent " + Quote(eventName) +
+                " -ServiceHostPid " + Process.GetCurrentProcess().Id +
+                " -ServiceHostStartTicks " + Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks;
             info.WorkingDirectory = bundle;
             info.UseShellExecute = false;
             info.CreateNoWindow = true;

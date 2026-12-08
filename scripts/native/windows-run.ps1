@@ -4,15 +4,29 @@ param([Parameter(Mandatory=$true)][string]$DataDirectory,
       [ValidateRange(1024,65535)][int]$DbPort=55432,
       [switch]$AcknowledgeUnsigned,
       [switch]$SmokeTest,
-      [string]$ServiceStopEvent)
+      [string]$ServiceStopEvent,
+      [int]$ServiceHostPid=0,
+      [long]$ServiceHostStartTicks=0)
 $ErrorActionPreference = 'Stop'
 $stopSignal = $null
+$serviceHostProcess = $null
 if ($ServiceStopEvent) {
     if ($SmokeTest -or $ServiceStopEvent -notmatch '^Local\\LhvStop-[a-f0-9]{32}$') { throw 'Invalid service stop event' }
+    if ($ServiceHostPid -le 0 -or $ServiceHostStartTicks -le 0) { throw 'Service host identity required' }
+    $serviceHostProcess = [Diagnostics.Process]::GetProcessById($ServiceHostPid)
+    # Open and retain the handle before checking identity; PID reuse cannot
+    # change the process referenced by this handle.
+    [void]$serviceHostProcess.Handle
+    if ($serviceHostProcess.StartTime.ToUniversalTime().Ticks -ne $ServiceHostStartTicks -or $serviceHostProcess.HasExited) { throw 'Service host identity differs or has exited' }
     $stopSignal = [Threading.EventWaitHandle]::OpenExisting($ServiceStopEvent)
 }
 function Test-ServiceStop {
-    return ($null -ne $stopSignal -and $stopSignal.WaitOne(0))
+    if ($null -eq $stopSignal) { return $false }
+    if ($serviceHostProcess.HasExited) {
+        Write-Host 'Service host exited; shutting down owned application and database.'
+        return $true
+    }
+    return $stopSignal.WaitOne(0)
 }
 if (!$AcknowledgeUnsigned) { throw 'Unsigned experimental software. Verify source and acknowledge explicitly before running.' }
 if ($AppPort -eq $DbPort) { throw 'Ports must differ' }
@@ -276,4 +290,5 @@ try {
 } finally {
     $lock.Dispose()
     if ($stopSignal) { $stopSignal.Dispose() }
+    if ($serviceHostProcess) { $serviceHostProcess.Dispose() }
 }

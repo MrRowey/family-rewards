@@ -56,10 +56,47 @@ try {
     $recovered = Wait-Healthy -previousPid $second.ProcessId
     if ($recovered.ProcessId -eq $second.ProcessId) { throw 'SCM did not restart service' }
     Write-Host 'PASS: unexpected app exit triggers SCM recovery'
+    # Check the newly running application's ancestry before terminating only
+    # this fixture's SCM host. Hold the process handle to avoid PID reuse.
+    $hostProcess = Get-Process -Id $recovered.ProcessId
+    [void]$hostProcess.Handle
+    if (!$hostProcess.Path -or !$hostProcess.Path.Equals((Join-Path $target 'LhvService.exe'),[StringComparison]::OrdinalIgnoreCase)) { throw 'Service host executable differs' }
+    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $appPort)
+    if ($listeners.Count -ne 1) { throw 'Ambiguous recovered app listener' }
+    $oldApp = Get-CimInstance Win32_Process -Filter "ProcessId=$($listeners[0].OwningProcess)"
+    $oldLauncher = Get-CimInstance Win32_Process -Filter "ProcessId=$($oldApp.ParentProcessId)"
+    if (!$oldApp.ExecutablePath -or !$oldApp.ExecutablePath.Equals((Join-Path $target 'runtime\node.exe'),[StringComparison]::OrdinalIgnoreCase) -or $oldLauncher.ParentProcessId -ne $hostProcess.Id) { throw 'Recovered launcher ancestry differs' }
+    $launcherProcess = Get-Process -Id $oldLauncher.ProcessId
+    $appProcess = Get-Process -Id $oldApp.ProcessId
+    [void]$launcherProcess.Handle
+    [void]$appProcess.Handle
+    $configPath = Join-Path $serviceDataRoot 'data\poc-config.json'
+    $uploadPath = Join-Path $serviceDataRoot 'data\uploads\service-crash-fixture.txt'
+    Set-Content -LiteralPath $uploadPath -Value 'service crash persistence fixture'
+    $configHash = (Get-FileHash -LiteralPath $configPath).Hash
+    $uploadHash = (Get-FileHash -LiteralPath $uploadPath).Hash
+    try {
+        $hostProcess.Kill()
+        if (!$hostProcess.WaitForExit(10000)) { throw 'Fixture host did not exit' }
+        if (!$launcherProcess.WaitForExit(25000)) { throw 'Orphan launcher did not exit after host failure' }
+        if (!$appProcess.WaitForExit(5000)) { throw 'Orphan application did not exit after host failure' }
+        $afterCrash = Wait-Healthy -previousPid $recovered.ProcessId
+        $newListener = @(Get-NetTCPConnection -State Listen -LocalPort $appPort)
+        if ($newListener.Count -ne 1) { throw 'Ambiguous post-crash listener' }
+        $newApp = Get-CimInstance Win32_Process -Filter "ProcessId=$($newListener[0].OwningProcess)"
+        $newLauncher = Get-CimInstance Win32_Process -Filter "ProcessId=$($newApp.ParentProcessId)"
+        if ($newLauncher.ParentProcessId -ne $afterCrash.ProcessId) { throw 'Healthy listener is not owned by restarted service' }
+        if ((Get-FileHash -LiteralPath $configPath).Hash -ne $configHash -or (Get-FileHash -LiteralPath $uploadPath).Hash -ne $uploadHash) { throw 'Service crash altered persistent fixture' }
+        Write-Host 'PASS: actual service-host termination, orphan launcher cleanup, SCM restart and configuration/upload persistence'
+    } finally {
+        $hostProcess.Dispose()
+        $launcherProcess.Dispose()
+        $appProcess.Dispose()
+    }
     Stop-Service -Name $name
     Assert-NoListener $appPort
     Assert-NoListener $dbPort
-    Start-Sleep -Seconds 12
+    Start-Sleep -Seconds 35
     if ((Get-Service -Name $name).Status -ne 'Stopped') { throw 'Manual stop unexpectedly restarted service' }
     Write-Host 'PASS: intentional stop remains stopped'
 } finally {
