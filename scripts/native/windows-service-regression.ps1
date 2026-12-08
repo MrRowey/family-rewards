@@ -167,6 +167,101 @@ try {
                 Assert-Refused 'Unexpected installation filesystem ACL'
                 Write-Host 'PASS: unexpected Users credential ACL refused without data modification'
             } finally { Set-Acl -LiteralPath $config -AclObject $originalAcl }
+
+            # A real temporary local standard user, not the elevated runner.
+            # Password is random, stays in memory and is never on a command line.
+            $userName = 'lhvci' + ([Guid]::NewGuid().ToString('N').Substring(0,12))
+            $secret = 'Aa1!' + [Guid]::NewGuid().ToString('N') + 'z9!'
+            $secure = ConvertTo-SecureString $secret -AsPlainText -Force
+            $probeRoot = Join-Path $env:ProgramData ($name + '-user-probe')
+            if (Test-Path -LiteralPath $probeRoot) { throw 'User probe fixture already exists' }
+            $createdUser = $false
+            try {
+                $user = New-LocalUser -Name $userName -Password $secure -Description 'Disposable LHV CI privilege fixture'
+                $createdUser = $true
+                $usersGroup = Get-LocalGroup -SID 'S-1-5-32-545'
+                if (!(Get-LocalGroupMember -Group $usersGroup.Name | Where-Object { $_.SID -eq $user.SID })) {
+                    Add-LocalGroupMember -Group $usersGroup.Name -Member $user
+                }
+                $adminGroup = Get-LocalGroup -SID 'S-1-5-32-544'
+                if (Get-LocalGroupMember -Group $adminGroup.Name | Where-Object { $_.SID -eq $user.SID }) { throw 'Probe user is an administrator' }
+                New-Item -ItemType Directory -Path $probeRoot | Out-Null
+                & icacls.exe $probeRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' ("*" + $user.SID.Value + ':(OI)(CI)RX')
+                if ($LASTEXITCODE -ne 0) { throw 'Probe directory ACL failed' }
+                $scriptPath = Join-Path $probeRoot 'probe.ps1'
+                # Probe exits with a unique code only after all actual access
+                # checks fail with access denied under the expected user token.
+                @'
+param([string]$ExpectedSid,[string]$Config,[string]$Package,[string]$Upload)
+$ErrorActionPreference = 'Stop'
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($id)
+if ($id.User.Value -ne $ExpectedSid -or $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 41 }
+function Denied([string]$Path,[IO.FileAccess]$Access) {
+    try {
+        $handle = [IO.File]::Open($Path,[IO.FileMode]::Open,$Access,[IO.FileShare]::ReadWrite)
+        $handle.Dispose()
+        return $false
+    } catch [UnauthorizedAccessException] { return $true }
+}
+if (!(Denied $Config Read)) { exit 42 }
+if (!(Denied $Config Write)) { exit 43 }
+if (!(Denied $Package Write)) { exit 44 }
+if (!(Denied $Upload Read)) { exit 45 }
+if (!(Denied $Upload Write)) { exit 46 }
+exit 73
+'@ | Set-Content -LiteralPath $scriptPath -Encoding UTF8
+                $credential = [pscredential]::new("$env:COMPUTERNAME\$userName",$secure)
+                $shell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                $args = @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"' + $scriptPath + '"'),'-ExpectedSid',$user.SID.Value,'-Config',('"' + $config + '"'),'-Package',('"' + (Join-Path $target 'install-service.ps1') + '"'),'-Upload',('"' + $sentinel + '"'))
+                $probe = Start-Process -FilePath $shell -ArgumentList $args -Credential $credential -WorkingDirectory $probeRoot -PassThru
+                try {
+                    if (!$probe.WaitForExit(30000)) { $probe.Kill(); throw 'Standard-user probe timed out' }
+                    if ($probe.ExitCode -ne 73) { throw "Standard-user privilege probe failed: $($probe.ExitCode)" }
+                } finally { $probe.Dispose() }
+                Write-Host 'PASS: actual standard local user denied credential read/write, package write and private upload read/write'
+            } finally {
+                if ($createdUser) { Remove-LocalUser -Name $userName }
+                if (Test-Path -LiteralPath $probeRoot) { Remove-Item -LiteralPath $probeRoot -Recurse -Force }
+                $secure.Dispose()
+                $secret = $null
+            }
+            # Incorrect identity: the real SCM host runs under LocalSystem,
+            # with recovery disabled. The launcher must reject before data access.
+            try {
+                & sc.exe config $name obj= LocalSystem
+                if ($LASTEXITCODE -ne 0) { throw 'Fixture identity substitution failed' }
+                if ((ServiceInfo).StartName -ne 'LocalSystem') { throw 'Fixture identity not substituted' }
+                Assert-Refused 'Dedicated virtual service logon identity required'
+                Write-Host 'PASS: incorrect SCM logon identity refused without persistent modification'
+            } finally {
+                & sc.exe config $name obj= "NT SERVICE\$name"
+                if ($LASTEXITCODE -ne 0 -or (ServiceInfo).StartName -ne "NT SERVICE\$name") { throw 'Fixture identity restoration failed' }
+            }
+            # Replace a critical directory with a junction to a separate
+            # disposable target. Keep the original uploads directory intact.
+            $savedUploads = Join-Path $data 'uploads-security-original'
+            $external = Join-Path $serviceDataRoot 'security-junction-target'
+            if ((Test-Path -LiteralPath $savedUploads) -or (Test-Path -LiteralPath $external)) { throw 'Junction fixture already exists' }
+            New-Item -ItemType Directory -Path $external | Out-Null
+            $externalSentinel = Join-Path $external 'security-regression.txt'
+            [IO.File]::WriteAllText($externalSentinel,'preserve original upload')
+            $externalHash = (Get-FileHash -LiteralPath $externalSentinel).Hash
+            Move-Item -LiteralPath $uploads -Destination $savedUploads
+            $linked = $false
+            try {
+                New-Item -ItemType Junction -Path $uploads -Target $external | Out-Null
+                $linked = $true
+                Assert-Refused 'Installation reparse point refused'
+                if ((Get-FileHash -LiteralPath $externalSentinel).Hash -ne $externalHash -or (Get-FileHash -LiteralPath (Join-Path $savedUploads 'security-regression.txt')).Hash -ne $sentinelHash) { throw 'Junction target or original uploads modified' }
+                Write-Host 'PASS: service upload junction refused, external target and original uploads preserved'
+            } finally {
+                if ($linked) {
+                    # Remove only the junction, never recursively delete target.
+                    [IO.Directory]::Delete($uploads,$false)
+                }
+                Move-Item -LiteralPath $savedUploads -Destination $uploads
+            }
         } finally {
             [IO.File]::WriteAllBytes($config,$original)
             Set-Acl -LiteralPath $config -AclObject $originalAcl
