@@ -46,6 +46,16 @@ function Assert-PortFree([int]$Port) {
     $listener.Server.ExclusiveAddressUse = $true
     try { $listener.Start() } finally { $listener.Stop() }
 }
+# Verify the actual logon identity on every service startup, before data access.
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if ($stopSignal) {
+    $serviceName = Split-Path (Split-Path $DataDirectory -Parent) -Leaf
+    if ($serviceName -notmatch '^LhvNative(?:CI[0-9]+)?$') { throw 'Invalid service data root' }
+    $expectedData = Join-Path (Join-Path $env:ProgramData $serviceName) 'data'
+    if (!$DataDirectory.Equals($expectedData,[StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected service data directory' }
+    $expectedSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$serviceName")).Translate([Security.Principal.SecurityIdentifier]).Value
+    if ($identity.User.Value -ne $expectedSid) { throw 'Dedicated virtual service logon identity required' }
+}
 # Create the directory only once; an existing incomplete directory is never reset.
 $preExisting = Test-Path -LiteralPath $DataDirectory
 if (!$preExisting) {
@@ -63,15 +73,7 @@ $state = Join-Path $DataDirectory 'poc-config.json'
 $db = Join-Path $DataDirectory 'database'
 if (!$preExisting) {
     Assert-PortFree $DbPort
-    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $sid = $identity.User.Value
-    if ($stopSignal) {
-        # The SCM service SID is the dedicated identity used for data ACLs.
-        $serviceName = Split-Path (Split-Path $DataDirectory -Parent) -Leaf
-        if ($serviceName -notmatch '^LhvNative(?:CI[0-9]+)?$') { throw 'Invalid service data root' }
-        $sid = ([Security.Principal.NTAccount]::new("NT SERVICE\$serviceName")).Translate([Security.Principal.SecurityIdentifier]).Value
-        if ($sid -notin @($identity.Groups | ForEach-Object { $_.Value })) { throw 'Dedicated service SID missing from token' }
-    }
     Invoke-Checked 'icacls.exe' @($DataDirectory,'/inheritance:r','/grant:r',("*${sid}:(OI)(CI)F"),'*S-1-5-18:(OI)(CI)F')
     $cfg = @{ password=(New-Secret); jwt=(New-Secret); dbPort=$DbPort }
     $cfg | ConvertTo-Json | Set-Content -LiteralPath $state -Encoding UTF8

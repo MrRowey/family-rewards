@@ -43,7 +43,7 @@ function Assert-NoListener([int]$port) {
 try {
     & "$target/install-service.ps1" -Name $name -AppPort $appPort -DbPort $dbPort -AcknowledgeUnsigned
     $registered = ServiceInfo
-    if ($registered.StartMode -ne 'Auto' -or $registered.StartName -notmatch 'LocalService$') { throw 'Incorrect service configuration' }
+    if ($registered.StartMode -ne 'Auto' -or $registered.StartName -ne "NT SERVICE\$name") { throw 'Incorrect service configuration' }
     $serviceSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$name")).Translate([Security.Principal.SecurityIdentifier]).Value
     function Assert-ServiceAcl([string]$path,[bool]$writable) {
         $acl = Get-Acl -LiteralPath $path
@@ -57,10 +57,12 @@ try {
     Assert-ServiceAcl $target $false
     Assert-ServiceAcl $serviceDataRoot $true
     Write-Host 'PASS: dedicated service SID ACLs on installation and data roots'
-    Write-Host 'PASS: SCM registration and automatic LocalService configuration'
+    Write-Host 'PASS: SCM registration and automatic dedicated virtual account configuration'
     Start-Service -Name $name
     $first = Wait-Healthy
-    Write-Host 'PASS: automatic LocalService registration and ordered healthy startup'
+    $owner = Invoke-CimMethod -InputObject (Get-CimInstance Win32_Process -Filter "ProcessId=$($first.ProcessId)") -MethodName GetOwnerSid
+    if ($owner.ReturnValue -ne 0 -or $owner.Sid -ne $serviceSid) { throw 'Service host logon SID differs' }
+    Write-Host 'PASS: actual dedicated virtual account logon and ordered healthy startup'
     Stop-Service -Name $name
     Assert-NoListener $appPort
     Assert-NoListener $dbPort

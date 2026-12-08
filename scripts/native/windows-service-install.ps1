@@ -36,13 +36,14 @@ $image = '"{0}" {1} "{2}" {3} {4}' -f $exe,$Name,$data,$AppPort,$DbPort
 $result = Invoke-CimMethod -ClassName Win32_Service -MethodName Create -Arguments @{
     Name=$Name; DisplayName="Little Heroes Village ($Name)"; PathName=$image
     ServiceType=[byte]16; ErrorControl=[byte]1; StartMode='Manual'
-    DesktopInteract=$false; StartName='NT AUTHORITY\LocalService'
+    DesktopInteract=$false; StartName="NT SERVICE\$Name"; StartPassword=''
 }
 if ($result.ReturnValue -ne 0) { throw "SCM registration failed: $($result.ReturnValue)" }
 try {
-    # A restricted service SID adds a per-service access boundary to LocalService.
-    # Resolve only after SCM registration, before the first start.
-    Checked 'sc.exe' @('sidtype',$Name,'restricted')
+    # A passwordless virtual account has its own user SID. Do not use a
+    # write-restricted token: Windows PowerShell refused script execution
+    # under that token in the previous CI run.
+    Checked 'sc.exe' @('sidtype',$Name,'unrestricted')
     $serviceSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$Name")).Translate([Security.Principal.SecurityIdentifier]).Value
     # Replace the shared LocalService grants with the dedicated SID.
     Checked 'icacls.exe' @($expected,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)RX"))
@@ -57,5 +58,5 @@ try {
     & sc.exe delete $Name
     throw
 }
-Write-Host "Registered $Name (Automatic, LocalService with restricted service SID). Start explicitly with Start-Service."
+Write-Host "Registered $Name (Automatic, dedicated virtual service account). Start explicitly with Start-Service."
 Write-Host "Data will be initialised at $data; no existing family was imported."
