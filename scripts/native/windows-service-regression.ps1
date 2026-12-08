@@ -102,6 +102,83 @@ try {
         if ($restarted.ProcessId -eq $starting.ProcessId) { throw 'Expected a fresh service host' }
         if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Startup interruption changed configuration' }
         Write-Host 'PASS: existing installation restarts healthy after interrupted startup'
+
+        # Negative cases on this stopped disposable service only. Disable SCM
+        # restart actions temporarily so each attempt is independent.
+        Stop-Service -Name $name
+        Assert-NoListener $appPort
+        Assert-NoListener $dbPort
+        & sc.exe failure $name reset= 0 actions= none/0/none/0/none/0
+        if ($LASTEXITCODE -ne 0) { throw 'Fixture recovery override failed' }
+        & icacls.exe $config /grant '*S-1-5-32-544:F'
+        if ($LASTEXITCODE -ne 0) { throw 'Fixture config modification access failed' }
+        $uploads = Join-Path $data 'uploads'
+        & takeown.exe /F $uploads /A
+        if ($LASTEXITCODE -ne 0) { throw 'Fixture upload ownership failed' }
+        & icacls.exe $uploads /grant '*S-1-5-32-544:(OI)(CI)M'
+        if ($LASTEXITCODE -ne 0) { throw 'Fixture upload access failed' }
+        $sentinel = Join-Path $uploads 'security-regression.txt'
+        [IO.File]::WriteAllText($sentinel,'preserve original upload')
+        $sentinelHash = (Get-FileHash -LiteralPath $sentinel).Hash
+        $original = [IO.File]::ReadAllBytes($config)
+        $originalAcl = Get-Acl -LiteralPath $config
+        $log = Join-Path $serviceDataRoot 'service.log'
+        function Assert-Refused([string]$message) {
+            $before = @(Get-Content -LiteralPath $log).Count
+            $badHash = (Get-FileHash -LiteralPath $config).Hash
+            try { Start-Service -Name $name -ErrorAction Stop } catch {
+                # SCM may observe the worker exiting before Start-Service returns.
+                # The fresh launcher log and stopped state below are mandatory.
+            }
+            $deadline = [DateTime]::UtcNow.AddSeconds(45)
+            do {
+                if (Get-NetTCPConnection -State Listen -LocalPort $appPort,$dbPort -ErrorAction SilentlyContinue) { throw 'Rejected service opened a listener' }
+                $fresh = @(Get-Content -LiteralPath $log | Select-Object -Skip $before) -join "`n"
+                if ((Get-Service -Name $name).Status -eq 'Stopped' -and $fresh.Contains($message) -and $fresh.Contains('Unexpected launcher exit:')) { break }
+                Start-Sleep -Milliseconds 250
+            } while ([DateTime]::UtcNow -lt $deadline)
+            if ((Get-Service -Name $name).Status -ne 'Stopped' -or !$fresh.Contains($message) -or !$fresh.Contains('Unexpected launcher exit:')) { throw "Expected explicit startup refusal missing: $message" }
+            Assert-NoListener $appPort
+            Assert-NoListener $dbPort
+            if ((Get-FileHash -LiteralPath $config).Hash -ne $badHash -or (Get-FileHash -LiteralPath $sentinel).Hash -ne $sentinelHash) { throw 'Rejected startup modified persistent evidence' }
+        }
+        function Test-BadConfig([string]$label,[string]$json,[string]$message) {
+            try {
+                [IO.File]::WriteAllText($config,$json)
+                Assert-Refused $message
+                Write-Host "PASS: $label refused without configuration or upload modification"
+            } finally { [IO.File]::WriteAllBytes($config,$original) }
+        }
+        try {
+            $envelope = [Text.Encoding]::UTF8.GetString($original) | ConvertFrom-Json
+            Test-BadConfig 'malformed JSON' '{invalid' 'Invalid configuration JSON; refusing startup'
+            Test-BadConfig 'unsupported configuration version' (@{version=2;dbPort=$dbPort;protectedCredentials=$envelope.protectedCredentials} | ConvertTo-Json -Compress) 'Protected service credentials required'
+            Test-BadConfig 'wrong configured port' (@{version=1;dbPort=55446;protectedCredentials=$envelope.protectedCredentials} | ConvertTo-Json -Compress) 'Invalid configured database port'
+            $cipher = [Convert]::FromBase64String($envelope.protectedCredentials)
+            $cipher[$cipher.Length-1] = $cipher[$cipher.Length-1] -bxor 1
+            Test-BadConfig 'corrupted DPAPI ciphertext' (@{version=1;dbPort=$dbPort;protectedCredentials=[Convert]::ToBase64String($cipher)} | ConvertTo-Json -Compress) 'Protected service credentials invalid or unavailable'
+            # Encrypt a synthetic payload with the wrong installation entropy,
+            # simulating a foreign machine-scope envelope on this same machine.
+            $foreign = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('{}'),[Text.Encoding]::UTF8.GetBytes('LHV/native/v1/foreign/55446'),[Security.Cryptography.DataProtectionScope]::LocalMachine)
+            Test-BadConfig 'foreign DPAPI envelope' (@{version=1;dbPort=$dbPort;protectedCredentials=[Convert]::ToBase64String($foreign)} | ConvertTo-Json -Compress) 'Protected service credentials invalid or unavailable'
+            try {
+                & icacls.exe $config /grant '*S-1-5-32-545:R'
+                if ($LASTEXITCODE -ne 0) { throw 'Fixture unexpected ACL injection failed' }
+                Assert-Refused 'Unexpected installation filesystem ACL'
+                Write-Host 'PASS: unexpected Users credential ACL refused without data modification'
+            } finally { Set-Acl -LiteralPath $config -AclObject $originalAcl }
+        } finally {
+            [IO.File]::WriteAllBytes($config,$original)
+            Set-Acl -LiteralPath $config -AclObject $originalAcl
+            & sc.exe failure $name reset= 86400 actions= restart/10000/restart/30000/none/0
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture recovery restoration failed' }
+        }
+        if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash) { throw 'Original protected configuration restoration failed' }
+        Start-Service -Name $name
+        [void](Wait-Healthy)
+        if ((Get-FileHash -LiteralPath $config).Hash -ne $configHash -or (Get-FileHash -LiteralPath $sentinel).Hash -ne $sentinelHash) { throw 'Recovery after tampering changed persistent files' }
+        Write-Host 'PASS: original encrypted configuration and upload restored to healthy service after negative cases'
+
     } elseif ($DatabaseFailure) {
         # Separate fresh service: independent SCM recovery budget and cluster.
         $fixtureData = Join-Path $serviceDataRoot 'data'

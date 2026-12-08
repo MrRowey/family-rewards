@@ -20,6 +20,26 @@ $sid = ([Security.Principal.NTAccount]::new("NT SERVICE\$name")).Translate([Secu
 if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $sid) { throw 'Wrong virtual logon identity' }
 $event = [Threading.EventWaitHandle]::OpenExisting($ServiceStopEvent)
 try {
+    # Actual service token, not an administrator's interpretation of the ACL.
+    $exe = Join-Path $PSScriptRoot 'install-service.ps1'
+    $denied = $false
+    try {
+        $probe = [IO.File]::Open($exe,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
+        $probe.Dispose()
+    } catch [UnauthorizedAccessException] { $denied = $true }
+    if (!$denied) { throw 'Service identity unexpectedly has executable write access' }
+    # Creation in the immutable directory must also be denied (no binary modification).
+    $denied = $false
+    try {
+        $probe = [IO.File]::Open((Join-Path $PSScriptRoot 'privilege-probe.tmp'),[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        $probe.Dispose()
+    } catch [UnauthorizedAccessException] { $denied = $true }
+    if (!$denied) { throw 'Service identity unexpectedly has package creation access' }
+    $probe = Join-Path (Split-Path $DataDirectory -Parent) 'privilege-probe.tmp'
+    [IO.File]::WriteAllText($probe,'service data write')
+    if ([IO.File]::ReadAllText($probe) -ne 'service data write') { throw 'Service data write/read failed' }
+    [IO.File]::Delete($probe)
+    Write-Host 'PREFLIGHT_PRIVILEGE_PASS'
     Write-Host 'PREFLIGHT_READY'
     if (!$event.WaitOne(90000)) { throw 'Preflight stop not received' }
     Write-Host 'PREFLIGHT_STOP'
@@ -37,6 +57,8 @@ try {
     if (!(Test-Path $log) -or !(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_READY' -Quiet)) { throw 'SCM preflight worker failed to start' }
     Stop-Service -Name $name
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_STOP' -Quiet)) { throw 'SCM preflight worker failed to stop' }
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_PRIVILEGE_PASS' -Quiet)) { throw 'Actual service token privilege probe missing' }
+    Write-Host 'PASS: actual service identity denied package write and creation, permitted private data write'
     Write-Host 'PASS: native SCM virtual account registration, PowerShell execution, actual identity and stop signal preflight'
 } finally {
     if (Test-Path (Join-Path $root 'service.log')) { Get-Content (Join-Path $root 'service.log') -Tail 40 }
