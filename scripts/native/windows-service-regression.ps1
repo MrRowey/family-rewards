@@ -70,6 +70,14 @@ try {
     $appProcess = Get-Process -Id $oldApp.ProcessId
     [void]$launcherProcess.Handle
     [void]$appProcess.Handle
+    # Only the disposable CI fixture gets runner access for persistence checks.
+    $fixtureData = Join-Path $serviceDataRoot 'data'
+    if ((Get-Item -LiteralPath $fixtureData -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Fixture data reparse point refused' }
+    & takeown.exe /F $fixtureData /A
+    if ($LASTEXITCODE -ne 0) { throw 'CI fixture ownership failed' }
+    $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    & icacls.exe $fixtureData /grant ("*${runnerSid}:(OI)(CI)M")
+    if ($LASTEXITCODE -ne 0) { throw 'CI fixture access failed' }
     $configPath = Join-Path $serviceDataRoot 'data\poc-config.json'
     $uploadPath = Join-Path $serviceDataRoot 'data\uploads\service-crash-fixture.txt'
     Set-Content -LiteralPath $uploadPath -Value 'service crash persistence fixture'
