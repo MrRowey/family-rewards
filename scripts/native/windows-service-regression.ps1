@@ -76,7 +76,7 @@ try {
         Assert-NoListener $dbPort
         $data = Join-Path $serviceDataRoot 'data'
         $config = Join-Path $data 'poc-config.json'
-        $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $runnerSid = 'S-1-5-32-544' # disposable elevated Administrators fixture access
         foreach ($path in @($data,$config)) {
             & takeown.exe /F $path /A
             if ($LASTEXITCODE -ne 0) { throw 'Fixture ownership failed' }
@@ -107,7 +107,7 @@ try {
         $fixtureData = Join-Path $serviceDataRoot 'data'
         $configPath = Join-Path $fixtureData 'poc-config.json'
         $pidFile = Join-Path $fixtureData 'database\postmaster.pid'
-        $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $runnerSid = 'S-1-5-32-544' # disposable elevated Administrators fixture access
         # Explicit fixture-only access, never recursively change database ACLs.
         foreach ($path in @($fixtureData,(Join-Path $fixtureData 'database'),$configPath,$pidFile)) {
             & takeown.exe /F $path /A
@@ -214,7 +214,7 @@ SELECT (SELECT count(*) FROM "Child" WHERE "id"='ci-db-child' AND "name"='Regres
     if ((Get-Item -LiteralPath $fixtureData -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Fixture data reparse point refused' }
     & takeown.exe /F $fixtureData /A
     if ($LASTEXITCODE -ne 0) { throw 'CI fixture ownership failed' }
-    $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $runnerSid = 'S-1-5-32-544' # disposable elevated Administrators fixture access
     & icacls.exe $fixtureData /grant ("*${runnerSid}:(OI)(CI)M")
     if ($LASTEXITCODE -ne 0) { throw 'CI fixture access failed' }
     $configPath = Join-Path $serviceDataRoot 'data\poc-config.json'

@@ -53,6 +53,9 @@ try {
     Checked 'icacls.exe' @($expected,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)RX"))
     Checked 'icacls.exe' @("$expected\*",'/reset','/T','/Q')
     Checked 'icacls.exe' @($serviceDataRoot,'/remove:g','*S-1-5-19','/grant:r',("*"+$serviceSid+":(OI)(CI)M"))
+    # Root ownership must be a trusted administrator group, not an individual installer.
+    Checked 'icacls.exe' @($expected,'/setowner','*S-1-5-32-544')
+    Checked 'icacls.exe' @($serviceDataRoot,'/setowner','*S-1-5-32-544')
     # Two recovery attempts, then stop rather than loop forever on broken data.
     Checked 'sc.exe' @('failure',$Name,'reset=','86400','actions=','restart/10000/restart/30000/none/0')
     Checked 'sc.exe' @('failureflag',$Name,'1')

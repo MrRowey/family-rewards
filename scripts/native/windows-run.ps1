@@ -40,6 +40,48 @@ function Invoke-Checked([string]$Exe,[string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Command failed: $Exe" }
 }
+# Reject junctions, symlinks and other reparse points in critical paths,
+# including existing ancestors. A missing leaf is permitted only when asked.
+function Assert-PlainPath([string]$Path,[switch]$AllowMissing,[switch]$File) {
+    $full = [IO.Path]::GetFullPath($Path)
+    $cursor = $full
+    $leaf = $true
+    while ($cursor) {
+        $item = Get-Item -LiteralPath $cursor -Force -ErrorAction SilentlyContinue
+        if (!$item) {
+            if (!$leaf -or !$AllowMissing) { throw 'Required installation path missing or inaccessible' }
+        } else {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Installation reparse point refused' }
+            if ($leaf -and $File -and $item.PSIsContainer) { throw 'Expected installation file' }
+            if ((!$leaf -or !$File) -and !$item.PSIsContainer) { throw 'Expected installation directory' }
+        }
+        $leaf = $false
+        $cursor = [IO.Path]::GetDirectoryName($cursor)
+    }
+}
+function Assert-ServicePathAcl([string]$Path,[switch]$ReadOnlyService) {
+    $acl = Get-Acl -LiteralPath $Path
+    $trusted = @($identity.User.Value,'S-1-5-18','S-1-5-32-544')
+    $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if ($owner -notin $trusted) { throw 'Unexpected installation filesystem owner' }
+    $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+    $serviceGrant = $false
+    $writeMask = [Security.AccessControl.FileSystemRights]::WriteData -bor [Security.AccessControl.FileSystemRights]::AppendData -bor [Security.AccessControl.FileSystemRights]::WriteAttributes -bor [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [Security.AccessControl.FileSystemRights]::Delete -bor [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [Security.AccessControl.FileSystemRights]::ChangePermissions -bor [Security.AccessControl.FileSystemRights]::TakeOwnership
+    foreach ($rule in $rules) {
+        if ($rule.AccessControlType -ne 'Allow' -or $rule.IdentityReference.Value -notin $trusted) { throw 'Unexpected installation filesystem ACL' }
+        if ($rule.IdentityReference.Value -eq $identity.User.Value) {
+            $serviceGrant = $true
+            if ($ReadOnlyService -and ($rule.FileSystemRights -band $writeMask)) { throw 'Service executable path is writable' }
+        }
+    }
+    if (!$serviceGrant) { throw 'Dedicated service filesystem grant missing' }
+}
+function Assert-ConfigShape($value,[string[]]$fields) {
+    if ($null -eq $value -or $value -isnot [pscustomobject]) { throw 'Invalid configuration object' }
+    $names = @($value.PSObject.Properties.Name)
+    if ($names.Count -ne $fields.Count -or @($names | Where-Object { $_ -cnotin $fields }).Count) { throw 'Unexpected configuration fields' }
+    if (($value.dbPort -isnot [int] -and $value.dbPort -isnot [long]) -or $value.dbPort -ne $DbPort) { throw 'Invalid configured database port' }
+}
 # Independent 256-bit secrets, without subprocess output or command-line secrets.
 function New-Secret {
     $bytes = New-Object byte[] 32
@@ -77,18 +119,21 @@ function Save-Credentials($value) {
     } finally { [Array]::Clear($bytes,0,$bytes.Length) }
 }
 function Read-Credentials {
-    $stored = Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
-    if ($stored.dbPort -ne $DbPort) { throw 'Database port must match original configuration' }
-    if (!$stopSignal) { Assert-Credentials $stored; return $stored }
-    if ($stored.version -ne 1 -or $stored.protectedCredentials -isnot [string] -or
+    Assert-PlainPath $state -File
+    if ((Get-Item -LiteralPath $state -Force).Length -gt 16384) { throw 'Configuration exceeds size limit' }
+    try { $stored = Get-Content -LiteralPath $state -Raw | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw 'Invalid configuration JSON; refusing startup' }
+    if (!$stopSignal) { Assert-ConfigShape $stored @('password','jwt','dbPort'); Assert-Credentials $stored; return $stored }
+    Assert-ConfigShape $stored @('version','dbPort','protectedCredentials')
+    if (($stored.version -isnot [int] -and $stored.version -isnot [long]) -or $stored.version -ne 1 -or $stored.protectedCredentials -isnot [string] -or
         $stored.PSObject.Properties['password'] -or $stored.PSObject.Properties['jwt']) { throw 'Protected service credentials required; legacy service data needs explicit recovery' }
     Add-Type -AssemblyName System.Security
     $bytes = $null
     try {
         $bytes = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($stored.protectedCredentials),(Get-CredentialEntropy),[Security.Cryptography.DataProtectionScope]::LocalMachine)
         $value = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+        Assert-ConfigShape $value @('password','jwt','dbPort')
         Assert-Credentials $value
-        if ($value.dbPort -ne $DbPort) { throw 'Protected database port differs' }
         return $value
     } catch { throw 'Protected service credentials invalid or unavailable; refusing startup' }
     finally { if ($null -ne $bytes) { [Array]::Clear($bytes,0,$bytes.Length) } }
@@ -108,10 +153,28 @@ if ($stopSignal) {
     $expectedSid = ([Security.Principal.NTAccount]::new("NT SERVICE\$serviceName")).Translate([Security.Principal.SecurityIdentifier]).Value
     if ($identity.User.Value -ne $expectedSid) { throw 'Dedicated virtual service logon identity required' }
 }
+# Check before opening locks or reading configuration. The protected service
+# parent cannot be replaced by an ordinary local user.
+Assert-PlainPath $root
+Assert-PlainPath $DataDirectory -AllowMissing
+if ($stopSignal) {
+    $expectedRoot = Join-Path $env:ProgramFiles $serviceName
+    if (!$root.Equals($expectedRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected service installation directory' }
+    Assert-ServicePathAcl $root -ReadOnlyService
+    Assert-ServicePathAcl (Split-Path $DataDirectory -Parent)
+}
 # Create the directory only once; an existing incomplete directory is never reset.
 $preExisting = Test-Path -LiteralPath $DataDirectory
 if (!$preExisting) {
     [void](New-Item -ItemType Directory -Path $DataDirectory)
+}
+Assert-PlainPath $DataDirectory
+if ($stopSignal -and $preExisting) { Assert-ServicePathAcl $DataDirectory }
+foreach ($name in @('run.lock','poc-config.json','init-password.txt','postgres.log')) {
+    Assert-PlainPath (Join-Path $DataDirectory $name) -AllowMissing -File
+}
+foreach ($name in @('database','uploads','jiti-cache')) {
+    Assert-PlainPath (Join-Path $DataDirectory $name) -AllowMissing
 }
 try {
     $lock = [IO.File]::Open((Join-Path $DataDirectory 'run.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
@@ -140,7 +203,15 @@ if (!$preExisting) {
     } finally { if (Test-Path -LiteralPath $pw) { Remove-Item -LiteralPath $pw -ErrorAction Stop } }
     New-Item -ItemType Directory "$DataDirectory/uploads" | Out-Null
 } else {
-    if (!(Test-Path $state) -or !(Test-Path "$db/PG_VERSION")) { throw 'Unknown or incomplete data directory; refusing reuse' }
+    if (!(Test-Path -LiteralPath $state) -or !(Test-Path -LiteralPath "$db/PG_VERSION")) { throw 'Unknown or incomplete data directory; refusing reuse' }
+    foreach ($name in @('PG_VERSION','postgresql.conf','postgresql.auto.conf','pg_hba.conf','pg_ident.conf','postmaster.pid','postmaster.opts')) {
+        Assert-PlainPath (Join-Path $db $name) -AllowMissing -File
+    }
+    Assert-PlainPath (Join-Path $DataDirectory 'uploads')
+    if ($stopSignal) {
+        Assert-ServicePathAcl $state
+        Assert-ServicePathAcl (Join-Path $DataDirectory 'uploads')
+    }
     if (Test-Path -LiteralPath (Join-Path $DataDirectory 'init-password.txt')) { throw 'Interrupted credential initialization; refusing reuse' }
     $cfg = Read-Credentials
 }

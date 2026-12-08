@@ -27,3 +27,28 @@ try {
 if (!$failed) { throw 'Incomplete data directory was not refused' }
 if (Test-Path (Join-Path $DataDirectory 'poc-config.json')) { throw 'Incomplete state was overwritten' }
 Write-Host 'PASS: exclusive lock and interrupted-initialization guards'
+
+# A junction at the data root must be refused before creating a lock.
+$outside = "$DataDirectory-outside"
+$link = "$DataDirectory-junction"
+New-Item -ItemType Directory -Path $outside | Out-Null
+Set-Content -LiteralPath (Join-Path $outside 'sentinel.txt') -Value 'preserve'
+New-Item -ItemType Junction -Path $link -Target $outside | Out-Null
+$failed = $false
+try { & $launcher -DataDirectory $link -AppPort 33311 -DbPort 55441 -AcknowledgeUnsigned -SmokeTest }
+catch { $failed = $_.Exception.Message -match 'reparse point refused' }
+if (!$failed -or (Test-Path -LiteralPath (Join-Path $outside 'run.lock')) -or (Get-Content -LiteralPath (Join-Path $outside 'sentinel.txt') -Raw).Trim() -ne 'preserve') { throw 'Junction guard failed or modified target' }
+Write-Host 'PASS: data junction refused before lock or target modification'
+# Existing synthetic incomplete cluster with malformed config must not start or overwrite.
+$bad = "$DataDirectory-invalid-config"
+New-Item -ItemType Directory -Path $bad | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $bad 'database'),(Join-Path $bad 'uploads') | Out-Null
+Set-Content -LiteralPath (Join-Path $bad 'database/PG_VERSION') -Value '16'
+$config = Join-Path $bad 'poc-config.json'
+Set-Content -LiteralPath $config -Value '{"dbPort":55441,"password":"invalid","jwt":"invalid","unexpected":true}'
+$hash = (Get-FileHash -LiteralPath $config).Hash
+$failed = $false
+try { & $launcher -DataDirectory $bad -AppPort 33311 -DbPort 55441 -AcknowledgeUnsigned -SmokeTest }
+catch { $failed = $_.Exception.Message -match 'Unexpected configuration fields' }
+if (!$failed -or (Get-FileHash -LiteralPath $config).Hash -ne $hash) { throw 'Configuration tamper guard failed' }
+Write-Host 'PASS: unexpected configuration fields refused without overwrite'
