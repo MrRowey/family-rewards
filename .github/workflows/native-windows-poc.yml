@@ -37,6 +37,10 @@ jobs:
           }
           if (!(Test-Path "$pg/bin/postgres.exe")) { throw 'PostgreSQL 16 unavailable after provisioning' }
           ./scripts/native/windows-package.ps1 -PostgresRoot $pg -Output "$env:RUNNER_TEMP/lhv-native"
+      - name: Launcher locking and incomplete-state regression tests
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -DataDirectory "$env:RUNNER_TEMP/lhv-regression-data"
       - name: Fresh boot and restart using bundled binaries
         shell: pwsh
         run: |
