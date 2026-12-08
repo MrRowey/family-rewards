@@ -1,5 +1,5 @@
 # Disposable elevated GitHub-hosted Windows runner only.
-param([Parameter(Mandatory=$true)][string]$Bundle)
+param([Parameter(Mandatory=$true)][string]$Bundle,[switch]$DatabaseFailure)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_RUN_ID -notmatch '^[0-9]+$') { throw 'CI only' }
 $name = "LhvNativeCI$env:GITHUB_RUN_ID"
@@ -7,6 +7,13 @@ $target = Join-Path $env:ProgramFiles $name
 $serviceDataRoot = Join-Path $env:ProgramData $name
 $appPort = 33313
 $dbPort = 55443
+if ($DatabaseFailure) {
+    $name += '2'
+    $target = Join-Path $env:ProgramFiles $name
+    $serviceDataRoot = Join-Path $env:ProgramData $name
+    $appPort = 33314
+    $dbPort = 55444
+}
 if ((Test-Path $target) -or (Test-Path $serviceDataRoot) -or (Get-Service -Name $name -ErrorAction SilentlyContinue)) { throw 'Fixture exists' }
 Copy-Item -LiteralPath $Bundle -Destination $target -Recurse
 function ServiceInfo { Get-CimInstance Win32_Service -Filter "Name='$name'" }
@@ -45,6 +52,74 @@ try {
     Write-Host 'PASS: controlled SCM stop releases both ports'
     Start-Service -Name $name
     $second = Wait-Healthy
+    if ($DatabaseFailure) {
+        # Separate fresh service: independent SCM recovery budget and cluster.
+        $fixtureData = Join-Path $serviceDataRoot 'data'
+        $configPath = Join-Path $fixtureData 'poc-config.json'
+        $pidFile = Join-Path $fixtureData 'database\postmaster.pid'
+        $runnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        # Explicit fixture-only access, never recursively change database ACLs.
+        foreach ($path in @($fixtureData,(Join-Path $fixtureData 'database'),$configPath,$pidFile)) {
+            & takeown.exe /F $path /A
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture ownership failed' }
+            if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Fixture reparse point refused' }
+            & icacls.exe $path /grant ("*" + $runnerSid + ":R")
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture read access failed' }
+        }
+        $psql = Join-Path $target 'postgres\bin\psql.exe'
+        $priorPassword = [Environment]::GetEnvironmentVariable('PGPASSWORD','Process')
+        function Sql([string]$statement) {
+            $result = & $psql -X -h 127.0.0.1 -p $dbPort -U lhv_poc -d postgres -v ON_ERROR_STOP=1 -A -t -c $statement
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture SQL failed' }
+            return $result
+        }
+        try {
+            $env:PGPASSWORD = (Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json).password
+            $configHash = (Get-FileHash -LiteralPath $configPath).Hash
+            [void](Sql @'
+INSERT INTO "Child" ("id","name","dob","stars") VALUES ('ci-db-child','Regression child','2018-01-01',17);
+INSERT INTO "Task" ("id","title","starValue") VALUES ('ci-db-task','Regression task',3);
+INSERT INTO "Reward" ("id","title","starCost") VALUES ('ci-db-reward','Regression reward',8);
+INSERT INTO "TaskAssignment" ("id","childId","taskId","dayOfWeek") VALUES ('ci-db-assignment','ci-db-child','ci-db-task',1);
+INSERT INTO "RewardAssignment" ("id","childId","rewardId") VALUES ('ci-db-reward-assignment','ci-db-child','ci-db-reward');
+'@)
+            $snapshotSql = @'
+SELECT (SELECT count(*) FROM "Child" WHERE "id"='ci-db-child' AND "name"='Regression child' AND "stars"=17)
+|| ':' || (SELECT count(*) FROM "Task" WHERE "id"='ci-db-task' AND "starValue"=3)
+|| ':' || (SELECT count(*) FROM "Reward" WHERE "id"='ci-db-reward' AND "starCost"=8)
+|| ':' || (SELECT count(*) FROM "TaskAssignment" WHERE "id"='ci-db-assignment' AND "childId"='ci-db-child' AND "taskId"='ci-db-task')
+|| ':' || (SELECT count(*) FROM "RewardAssignment" WHERE "id"='ci-db-reward-assignment' AND "childId"='ci-db-child' AND "rewardId"='ci-db-reward');
+'@
+            if ((Sql $snapshotSql) -ne '1:1:1:1:1') { throw 'Fixture seed differs' }
+            $lines = @(Get-Content -LiteralPath $pidFile -TotalCount 5)
+            $dbPath = Join-Path $fixtureData 'database'
+            if ($lines.Count -lt 5 -or $lines[0] -notmatch '^[1-9][0-9]*$' -or $lines[2] -notmatch '^[0-9]+$' -or $lines[3].Trim() -ne [string]$dbPort -or !([IO.Path]::GetFullPath($lines[1].Trim())).Equals($dbPath,[StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture database PID evidence differs' }
+            $dbProcess = Get-Process -Id ([int]$lines[0])
+            try {
+                [void]$dbProcess.Handle
+                $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$($dbProcess.Id)"
+                $quoted = [regex]::Escape($dbPath)
+                if (!$dbProcess.Path -or !$dbProcess.Path.Equals((Join-Path $target 'postgres\bin\postgres.exe'),[StringComparison]::OrdinalIgnoreCase) -or ([string]$cim.CommandLine).Replace('/','\') -notmatch ('(?i)(?:^|\s)-D\s+(?:"' + $quoted + '"|' + $quoted + '(?=\s|$))') -or [Math]::Abs(([DateTimeOffset]$dbProcess.StartTime).ToUnixTimeSeconds() - [long]$lines[2]) -gt 15) { throw 'Fixture database process ownership not proven' }
+                $listener = @(Get-NetTCPConnection -State Listen -LocalPort $appPort)
+                if ($listener.Count -ne 1) { throw 'Ambiguous fixture application listener' }
+                $oldApp = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener[0].OwningProcess)"
+                $oldLauncher = Get-CimInstance Win32_Process -Filter "ProcessId=$($oldApp.ParentProcessId)"
+                if (!$oldApp.ExecutablePath -or !$oldApp.ExecutablePath.Equals((Join-Path $target 'runtime\node.exe'),[StringComparison]::OrdinalIgnoreCase) -or $oldLauncher.ParentProcessId -ne $second.ProcessId) { throw 'Fixture application ownership not proven' }
+                $appHandle = Get-Process -Id $oldApp.ProcessId
+                try {
+                    [void]$appHandle.Handle
+                    $dbProcess.Kill()
+                    if (!$dbProcess.WaitForExit(10000)) { throw 'Fixture database did not exit' }
+                    if (!$appHandle.WaitForExit(25000)) { throw 'Application did not stop after database failure' }
+                    $recovered = Wait-Healthy -previousPid $second.ProcessId
+                    if ((Sql $snapshotSql) -ne '1:1:1:1:1' -or (Get-FileHash -LiteralPath $configPath).Hash -ne $configHash) { throw 'Database failure changed committed fixture data' }
+                    $newDb = Sql 'SELECT pg_postmaster_start_time()::text;'
+                    if (!$newDb) { throw 'Recovered database SQL unavailable' }
+                    Write-Host 'PASS: actual PostgreSQL process termination, application shutdown, SCM recovery and committed family data persistence'
+                } finally { $appHandle.Dispose() }
+            } finally { $dbProcess.Dispose() }
+        } finally { [Environment]::SetEnvironmentVariable('PGPASSWORD',$priorPassword,'Process') }
+    } else {
     # Kill only the application process bound to this fixture's unique port,
     # after checking executable and direct parent launcher.
     $listener = @(Get-NetTCPConnection -State Listen -LocalPort $appPort)
@@ -111,6 +186,7 @@ try {
         $hostProcess.Dispose()
         $launcherProcess.Dispose()
         $appProcess.Dispose()
+    }
     }
     Stop-Service -Name $name
     Assert-NoListener $appPort

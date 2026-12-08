@@ -85,3 +85,8 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"
+
+      - name: Native SCM PostgreSQL failure recovery
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -DatabaseFailure
