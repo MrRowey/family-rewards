@@ -52,6 +52,55 @@ INSERT INTO "RewardAssignment" ("id","childId","rewardId") VALUES ('ci-reward-as
     Boot
     Assert-Stopped
     Write-Host 'PASS: recovered previously running owned database'
+    # Kill the exact launcher process we start, not a discovered PID or name.
+    # Healthy HTTP proves the app has started and has been assigned to its job.
+    $shell = (Get-Process -Id $PID).Path
+    $arguments = "-NoProfile -NonInteractive -File ""$launcher"" -DataDirectory ""$DataDirectory"" -AppPort $appPort -DbPort $dbPort -AcknowledgeUnsigned"
+    $child = Start-Process -FilePath $shell -ArgumentList $arguments -PassThru -RedirectStandardOutput (Join-Path $DataDirectory 'launcher-crash.stdout.log') -RedirectStandardError (Join-Path $DataDirectory 'launcher-crash.stderr.log')
+    try {
+        $healthy = $false
+        for ($i=0; $i -lt 120; $i++) {
+            if ($child.HasExited) { throw 'Crash test launcher exited before becoming healthy' }
+            try {
+                if ((Invoke-WebRequest "http://127.0.0.1:$appPort/api/health" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $healthy = $true; break }
+            } catch {}
+            Start-Sleep -Seconds 1
+        }
+        if (!$healthy) { throw 'Crash test launcher did not become healthy' }
+        $child.Kill()
+        if (!$child.WaitForExit(15000)) { throw 'Interrupted launcher did not exit' }
+        $released = $false
+        for ($i=0; $i -lt 30; $i++) {
+            $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$appPort)
+            $probe.Server.ExclusiveAddressUse = $true
+            try { $probe.Start(); $released = $true; break } catch {} finally { $probe.Stop() }
+            Start-Sleep -Seconds 1
+        }
+        if (!$released) { throw 'Orphan app still owns the application port' }
+    } finally {
+        if (!$child.HasExited) { $child.Kill(); $child.WaitForExit() }
+        $child.Dispose()
+    }
+    & $ctl -D $db status *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'Expected owned database to survive launcher interruption' }
+    Boot
+    Assert-Stopped
+    Write-Host 'PASS: actual launcher termination, app job cleanup and database recovery'
+    # Capture a real PID file, stop its own database, and restore the captured
+    # bytes to simulate the residue left by an unclean stop. The PID is dead.
+    Start-TestDatabase
+    $stale = [IO.File]::ReadAllBytes($pidFile)
+    $deadPid = [int](Get-Content -LiteralPath $pidFile -TotalCount 1)
+    & $ctl -D $db -m fast -w stop
+    if ($LASTEXITCODE -ne 0) { throw 'Stale PID fixture shutdown failed' }
+    Assert-Stopped
+    if (Get-Process -Id $deadPid -ErrorAction SilentlyContinue) { throw 'Fixture PID is still live or reused' }
+    if (Test-Path -LiteralPath $pidFile) { throw 'Expected clean stop to remove PID file' }
+    [IO.File]::WriteAllBytes($pidFile,$stale)
+    Boot
+    Assert-Stopped
+    if (Test-Path -LiteralPath $pidFile) { throw 'Database did not clean up its PID file' }
+    Write-Host 'PASS: PostgreSQL recovered a dead stale PID file without launcher deletion'
     # A PID belonging to the CI PowerShell process must never be adopted or killed.
     # The cluster is stopped, so only a synthetic PID file is created.
     $fake = @("$PID",$db,"$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())","$dbPort",'','127.0.0.1','','ready')

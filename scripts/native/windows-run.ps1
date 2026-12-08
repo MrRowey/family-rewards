@@ -8,7 +8,8 @@ $ErrorActionPreference = 'Stop'
 if (!$AcknowledgeUnsigned) { throw 'Unsigned experimental software. Verify source and acknowledge explicitly before running.' }
 if ($AppPort -eq $DbPort) { throw 'Ports must differ' }
 $root = $PSScriptRoot
-$DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
+$DataDirectory = [IO.Path]::GetFullPath($DataDirectory).TrimEnd('\','/')
+if ($DataDirectory -match '^[A-Za-z]:$' -or !$DataDirectory) { throw 'Data directory must not be a drive root' }
 if ($DataDirectory.TrimEnd('\','/').Equals($root.TrimEnd('\','/'),[StringComparison]::OrdinalIgnoreCase) -or $DataDirectory.StartsWith($root + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Data must be outside package' }
 $node = "$root/runtime/node.exe"
 $bin = "$root/postgres/bin"
@@ -19,6 +20,7 @@ function Invoke-Checked([string]$Exe,[string[]]$Arguments) {
 function New-Secret { (& $node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))") }
 function Assert-PortFree([int]$Port) {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
+    $listener.Server.ExclusiveAddressUse = $true
     try { $listener.Start() } finally { $listener.Stop() }
 }
 # Create the directory only once; an existing incomplete directory is never reset.
@@ -79,6 +81,63 @@ function Get-OwnedDatabaseProcess {
     if ([Math]::Abs($created - [long]$lines[2]) -gt 15) { throw 'Database PID appears to have been reused.' }
     return $serverPid
 }
+# A non-inheritable Windows job handle ties the app tree to this launcher.
+# PostgreSQL deliberately remains outside the job so it can be recovered.
+if (!('Lhv.Native.AppJob' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace Lhv.Native {
+    public static class AppJob {
+        [StructLayout(LayoutKind.Sequential)]
+        struct BasicLimits {
+            public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct IoCounters {
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+            public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct ExtendedLimits {
+            public BasicLimits BasicLimitInformation;
+            public IoCounters IoInfo;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+        [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+        static extern SafeFileHandle CreateJobObject(IntPtr attributes, string name);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool SetInformationJobObject(SafeFileHandle job, int kind, ref ExtendedLimits info, uint length);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
+        public static SafeFileHandle Create() {
+            var job = CreateJobObject(IntPtr.Zero, null);
+            if (job.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            var limits = new ExtendedLimits();
+            limits.BasicLimitInformation.LimitFlags = 0x2000; // KILL_ON_JOB_CLOSE
+            if (!SetInformationJobObject(job, 9, ref limits, (uint)Marshal.SizeOf(typeof(ExtendedLimits)))) {
+                int error = Marshal.GetLastWin32Error();
+                job.Dispose();
+                throw new Win32Exception(error);
+            }
+            return job;
+        }
+        public static void Assign(SafeFileHandle job, IntPtr process) {
+            if (!AssignProcessToJobObject(job, process)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+    }
+}
+'@
+}
+$appJob = $null
 $ownedPid = $null
 $started = $false
 $app = $null
@@ -107,7 +166,9 @@ try {
     $env:PORT = "$AppPort"
     Push-Location "$root/migration"
     try { Invoke-Checked $node @('scripts/migrate-safe.mjs') } finally { Pop-Location }
+    $appJob = [Lhv.Native.AppJob]::Create()
     $app = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory "$root/app" -PassThru -NoNewWindow
+    [Lhv.Native.AppJob]::Assign($appJob,$app.Handle)
     $healthy = $false
     for ($i=0; $i -lt 60; $i++) {
         if ($app.HasExited) { throw 'Application exited' }
@@ -119,7 +180,13 @@ try {
     if (!$SmokeTest) { $app.WaitForExit(); if ($app.ExitCode -ne 0) { throw 'Application failed' } }
 } finally {
     try {
-        if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+        try {
+            if ($appJob) { $appJob.Dispose() }
+        } finally {
+            # Also handles an app that started but could not be assigned.
+            if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+            if ($app) { $app.Dispose() }
+        }
     } finally {
         try {
             if ($started) {
