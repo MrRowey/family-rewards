@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: '24'
           architecture: x64
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Parse native PowerShell scripts
         shell: pwsh
         run: |
@@ -33,6 +35,10 @@ jobs:
           $output = Join-Path $env:RUNNER_TEMP 'LhvService-compile-check.exe'
           & $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll "/out:$output" $source
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $output)) { throw 'Service host compilation failed' }
+      - name: Fast native SCM registration and identity preflight
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-service-preflight.ps1 -HostExecutable "$env:RUNNER_TEMP/LhvService-compile-check.exe"
       - name: Install and build
         shell: pwsh
         env:
@@ -81,17 +87,7 @@ jobs:
               Get-Content -LiteralPath $file -Tail 80
             }
           }
-      - name: Native SCM service lifecycle
+      - name: Parallel native SCM regression suites (all required)
         shell: pwsh
         run: |
-          ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"
-
-      - name: Native SCM PostgreSQL failure recovery
-        shell: pwsh
-        run: |
-          ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -DatabaseFailure
-
-      - name: Native SCM interrupted startup and shutdown
-        shell: pwsh
-        run: |
-          ./scripts/native/windows-service-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -StartupInterruption
+          ./scripts/native/windows-service-parallel.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"

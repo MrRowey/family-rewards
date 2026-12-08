@@ -26,7 +26,6 @@ function Checked([string]$program,[string[]]$arguments) {
 # Program Files is the trusted root; reject nested junctions/symlinks before ACL operations.
 if (Get-ChildItem -LiteralPath $expected -Recurse -Force -Attributes ReparsePoint | Select-Object -First 1) { throw 'Bundle contains a reparse point' }
 Checked 'icacls.exe' @($expected,'/inheritance:r','/grant:r','*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-19:(OI)(CI)RX')
-Checked 'icacls.exe' @("$expected\*",'/reset','/T','/Q')
 [void](New-Item -ItemType Directory -Path $serviceDataRoot)
 Checked 'icacls.exe' @($serviceDataRoot,'/inheritance:r','/grant:r','*S-1-5-32-544:(OI)(CI)F','*S-1-5-18:(OI)(CI)F','*S-1-5-19:(OI)(CI)M')
 $data = Join-Path $serviceDataRoot 'data'
