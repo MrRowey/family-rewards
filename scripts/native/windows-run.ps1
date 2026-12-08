@@ -62,6 +62,38 @@ function Get-DatabaseStatus {
     if ($result -notin @(0,3)) { throw "Unexpected PostgreSQL status: $result" }
     return $result
 }
+# pg_ctl on Windows can report "not running" for a PID owned by another
+# executable. Inspect the file independently before allowing PostgreSQL to
+# replace it. Never delete or rewrite the file in the launcher.
+function Assert-SafeDatabasePid {
+    $file = Join-Path $db 'postmaster.pid'
+    if (!(Test-Path -LiteralPath $file)) { return }
+    $lines = @(Get-Content -LiteralPath $file -TotalCount 5)
+    if ($lines.Count -lt 5 -or $lines[0] -notmatch '^[1-9][0-9]*$' -or $lines[2] -notmatch '^[0-9]+$') {
+        throw 'Malformed PostgreSQL PID file; refusing startup.'
+    }
+    $candidate = [int]$lines[0]
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$candidate"
+    if ($proc) {
+        # Fail closed for any live process that is not positively identified
+        # as this installation's running database.
+        if ((Get-DatabaseStatus) -ne 0) { throw 'Live unrelated PID in PostgreSQL PID file; refusing startup.' }
+        [void](Get-OwnedDatabaseProcess)
+    } else {
+        # A dead PID is left for PostgreSQL's own stale-lock recovery.
+        Write-Host 'Dead PostgreSQL PID detected; allowing PostgreSQL to recover its own lock.'
+    }
+}
+function Wait-OwnedDatabaseProcess {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        if ((Get-DatabaseStatus) -eq 0) {
+            return (Get-OwnedDatabaseProcess)
+        }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'PostgreSQL did not become a verified running process after startup; inspect postgres.log.'
+}
 function Get-OwnedDatabaseProcess {
     if ((Get-DatabaseStatus) -ne 0) { throw 'Database is not running; ownership cannot be established.' }
     $lines = @(Get-Content -LiteralPath (Join-Path $db 'postmaster.pid') -TotalCount 5)
@@ -146,14 +178,16 @@ foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NO
     $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 try {
+    Assert-SafeDatabasePid
     if ((Get-DatabaseStatus) -eq 0) {
         $ownedPid = Get-OwnedDatabaseProcess
         Write-Host 'Recovering verified database after interrupted launcher.'
     } else {
         Assert-PortFree $DbPort
-        # PostgreSQL itself determines whether a stale PID file permits startup.
+        # pg_ctl -w may observe the old ready marker before the new process
+        # replaces a stale PID file. Require a verified live database too.
         Invoke-Checked "$bin/pg_ctl.exe" @('-D',$db,'-l',"$DataDirectory/postgres.log",'-o',"-h 127.0.0.1 -p $DbPort",'-w','start')
-        $ownedPid = Get-OwnedDatabaseProcess
+        $ownedPid = Wait-OwnedDatabaseProcess
     }
     $started = $true
     $env:DATABASE_URL = "postgresql://lhv_poc:$($cfg.password)@127.0.0.1:${DbPort}/postgres?schema=public"

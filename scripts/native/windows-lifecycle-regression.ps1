@@ -108,7 +108,8 @@ INSERT INTO "RewardAssignment" ("id","childId","rewardId") VALUES ('ci-reward-as
     $fakeHash = (Get-FileHash -LiteralPath $pidFile).Hash
     $rejected = $false
     try { Boot } catch {
-        $rejected = $_.Exception.Message -match 'Database executable does not belong|Command failed:'
+        $rejected = $_.Exception.Message -match 'Live unrelated PID|Database executable does not belong'
+        if (!$rejected) { throw }
     }
     if (!$rejected) { throw 'Live unrelated PID was not safely refused' }
     if (!(Test-Path -LiteralPath $pidFile) -or (Get-FileHash -LiteralPath $pidFile).Hash -ne $fakeHash) { throw 'Unrelated PID evidence was changed' }

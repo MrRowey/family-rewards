@@ -61,3 +61,15 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-lifecycle-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native" -DataDirectory "$env:RUNNER_TEMP/lhv-lifecycle-data"
+      - name: Collect isolated lifecycle diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP/lhv-lifecycle-data"
+          foreach ($name in @('postgres.log','regression-postgres.log','launcher-crash.stdout.log','launcher-crash.stderr.log')) {
+            $file = Join-Path $data $name
+            if (Test-Path -LiteralPath $file) {
+              Write-Host "--- $name ---"
+              Get-Content -LiteralPath $file -Tail 80
+            }
+          }
