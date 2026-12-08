@@ -20,7 +20,10 @@ function Start-TestDatabase {
 }
 function Assert-Stopped {
     & $ctl -D $db status *> $null
-    if ($LASTEXITCODE -ne 3) { throw 'Database did not stop cleanly' }
+    if ($LASTEXITCODE -ne 3) { throw 'Database did not stop cleanly (pg_ctl status exit code: ' + $LASTEXITCODE + ')' }
+    # pg_ctl status 3 is the expected stopped state, not a test failure.
+    # Normalize only after explicitly validating the native exit code.
+    $global:LASTEXITCODE = 0
     $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$appPort)
     try { $probe.Start() } finally { $probe.Stop() }
 }
@@ -148,3 +151,7 @@ SELECT (SELECT count(*) FROM "Child" WHERE "id"='ci-child' AND "name"='Regressio
     [Environment]::SetEnvironmentVariable('PGPASSWORD',$priorPassword,'Process')
     # No PID-based cleanup here; runner disposal handles a failed test.
 }
+
+# Reached only if every assertion and the finally block completed successfully.
+Write-Host 'PASS: final shutdown and all Windows lifecycle regression assertions'
+exit 0
