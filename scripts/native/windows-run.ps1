@@ -9,7 +9,7 @@ if (!$AcknowledgeUnsigned) { throw 'Unsigned experimental software. Verify sourc
 if ($AppPort -eq $DbPort) { throw 'Ports must differ' }
 $root = $PSScriptRoot
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
-if ($DataDirectory.StartsWith($root + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Data must be outside package' }
+if ($DataDirectory.TrimEnd('\','/').Equals($root.TrimEnd('\','/'),[StringComparison]::OrdinalIgnoreCase) -or $DataDirectory.StartsWith($root + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Data must be outside package' }
 $node = "$root/runtime/node.exe"
 $bin = "$root/postgres/bin"
 function Invoke-Checked([string]$Exe,[string[]]$Arguments) {
@@ -46,6 +46,10 @@ if ($cfg.password -notmatch '^[a-f0-9]{64}$' -or $cfg.jwt -notmatch '^[a-f0-9]{6
 $lock = [IO.File]::Open((Join-Path $DataDirectory 'run.lock'),'OpenOrCreate','ReadWrite','None')
 $started = $false
 $app = $null
+$previousEnv = @{}
+foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT')) {
+    $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
+}
 try {
     Invoke-Checked "$bin/pg_ctl.exe" @('-D',$db,'-l',"$DataDirectory/postgres.log",'-o',"-h 127.0.0.1 -p $DbPort",'-w','start')
     $started = $true
@@ -63,13 +67,31 @@ try {
     $healthy = $false
     for ($i=0; $i -lt 60; $i++) {
         if ($app.HasExited) { throw 'Application exited' }
-        try { if ((Invoke-WebRequest "http://127.0.0.1:$AppPort/api/health" -TimeoutSec 2).StatusCode -eq 200) { $healthy=$true; break } } catch {}
+        try { if ((Invoke-WebRequest "http://127.0.0.1:$AppPort/api/health" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { $healthy=$true; break } } catch {}
         Start-Sleep -Seconds 1
     }
     if (!$healthy) { throw 'Health check failed' }
     Write-Host "Healthy at http://127.0.0.1:$AppPort"
     if (!$SmokeTest) { $app.WaitForExit(); if ($app.ExitCode -ne 0) { throw 'Application failed' } }
 } finally {
-    if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
-    try { if ($started) { Invoke-Checked "$bin/pg_ctl.exe" @('-D',$db,'-m','fast','-w','stop') } } finally { $lock.Dispose() }
+    try {
+        if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+    } finally {
+        try {
+            if ($started) {
+                & "$bin/pg_ctl.exe" -D $db status
+                $status = $LASTEXITCODE
+                if ($status -eq 0) {
+                    Invoke-Checked "$bin/pg_ctl.exe" @('-D',$db,'-m','fast','-w','stop')
+                } elseif ($status -ne 3) {
+                    throw "Unexpected PostgreSQL status: $status"
+                }
+            }
+        } finally {
+            foreach ($name in $previousEnv.Keys) {
+                [Environment]::SetEnvironmentVariable($name,$previousEnv[$name],'Process')
+            }
+            $lock.Dispose()
+        }
+    }
 }
