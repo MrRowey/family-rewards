@@ -42,9 +42,9 @@ try {
     $base = 'http://127.0.0.1:33317'
     $config = Invoke-RestMethod "$base/api/config" -TimeoutSec 10
     if ($config.isConfigured -ne $false -or $null -ne $config.parentPinLength) { throw 'Fresh fixture unexpectedly configured' }
-    $home = Invoke-WebRequest "$base/" -TimeoutSec 10
+    $homeResponse = Invoke-WebRequest "$base/" -TimeoutSec 10
     $wizard = Invoke-WebRequest "$base/setup" -TimeoutSec 10
-    if ($home.StatusCode -ne 200 -or $wizard.StatusCode -ne 200 -or $wizard.Content -notmatch 'Little Heroes Village') { throw 'Existing web onboarding page unavailable' }
+    if ($homeResponse.StatusCode -ne 200 -or $wizard.StatusCode -ne 200 -or $wizard.Content -notmatch 'Little Heroes Village') { throw 'Existing web onboarding page unavailable' }
     Write-Host 'PASS: fresh native configuration and existing web setup page available'
     $pin = '864275'
     $payload = @{
@@ -78,9 +78,9 @@ try {
         if ($anonymous.StatusCode -ne 401) { throw 'Anonymous parent read not refused' }
         $login = Invoke-WebRequest "$base/api/auth/verify-pin" -Method Post -ContentType 'application/json' -Body (@{pin=$pin} | ConvertTo-Json -Compress) -SessionVariable parentSession -TimeoutSec 20
         if ($login.StatusCode -ne 200 -or !(($parentSession.Cookies.GetCookies([uri]$base) | Where-Object Name -eq 'parent_session'))) { throw 'Synthetic parent PIN login failed' }
-        $children = @(Invoke-RestMethod "$base/api/parent/children" -WebSession $parentSession -TimeoutSec 10)
-        $chores = @(Invoke-RestMethod "$base/api/parent/tasks" -WebSession $parentSession -TimeoutSec 10)
-        $rewards = @(Invoke-RestMethod "$base/api/parent/rewards" -WebSession $parentSession -TimeoutSec 10)
+        $children = @((Invoke-RestMethod "$base/api/parent/children" -WebSession $parentSession -TimeoutSec 10) | ForEach-Object { $_ })
+        $chores = @((Invoke-RestMethod "$base/api/parent/tasks" -WebSession $parentSession -TimeoutSec 10) | ForEach-Object { $_ })
+        $rewards = @((Invoke-RestMethod "$base/api/parent/rewards" -WebSession $parentSession -TimeoutSec 10) | ForEach-Object { $_ })
         if ($children.Count -ne 2 -or $chores.Count -ne 1 -or $rewards.Count -ne 4) { throw 'Onboarding record counts differ' }
         foreach ($expected in $payload.children) {
             $child = @($children | Where-Object name -eq $expected.name)
