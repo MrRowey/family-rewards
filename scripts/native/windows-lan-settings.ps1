@@ -62,9 +62,9 @@ try {
     $next = [ordered]@{Version=1;Requested=$false;Address=$null;PrefixLength=$null;InterfaceIndex=$null}
     if ($Action -eq 'Enable') {
         if (!$AcknowledgePrivateHttp -or !$Address) { throw 'Explicit private-network HTTP acknowledgement and address required' }
-        $matches = @(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction Stop | Where-Object { $_.AddressState -eq 'Preferred' -and !$_.SkipAsSource })
-        if ($matches.Count -ne 1) { throw 'Select one assigned, preferred IPv4 address' }
-        $ip = $matches[0]
+        $assignedAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction Stop | Where-Object { $_.AddressState -eq 'Preferred' -and !$_.SkipAsSource })
+        if ($assignedAddresses.Count -ne 1) { throw 'Select one assigned, preferred IPv4 address' }
+        $ip = $assignedAddresses[0]
         $profiles = @(Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction Stop)
         if ($profiles.Count -ne 1) { throw 'Exactly one network profile required' }
         $scope = Get-LhvLanScope -Address $Address -PrefixLength $ip.PrefixLength -NetworkCategory ([string]$profiles[0].NetworkCategory)
