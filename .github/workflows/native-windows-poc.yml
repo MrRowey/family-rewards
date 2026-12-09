@@ -39,6 +39,10 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-setup-regression.ps1 -Output "$env:RUNNER_TEMP/LhvSetup-preview.exe"
+      - name: Secure installer backend fixture
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-install-backend-regression.ps1 -HostExecutable "$env:RUNNER_TEMP/LhvService-compile-check.exe"
       - name: Fast native SCM registration and identity preflight
         shell: pwsh
         run: |
