@@ -18,60 +18,18 @@ try {
         if ((Test-Path $target) -or (Test-Path $data) -or (Get-Service $name -ErrorAction SilentlyContinue)) { throw 'Concurrent installer created state' }
     } finally { $lock.Dispose() }
     Write-Host 'PASS: concurrent elevated installation refused without creating installation state'
-    $output = & (Join-Path $out 'LhvInstall.exe') --install-unsigned | Tee-Object -Variable installOutput
-    if ($LASTEXITCODE -ne 0) { throw 'Full payload installation failed' }
+    $output = & (Join-Path $out 'LhvInstall.exe') --install-unsigned
+    $code = $LASTEXITCODE
     $output | Write-Host
-    $stages = @($installOutput | Where-Object { $_ -match '^INSTALL_STAGE [1-7]
-    $svc = Get-CimInstance Win32_Service -Filter "Name='$name'"
-    if ($svc.StartName -ne "NT SERVICE\$name" -or $svc.State -ne 'Running' -or $svc.StartMode -ne 'Auto') { throw 'Installed service state differs' }
-    if ((Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 5).StatusCode -ne 200) { throw 'Installed health failed' }
-    if (!(Get-NetTCPConnection -LocalPort 55447 -State Listen -ErrorAction SilentlyContinue)) { throw 'Installed database listener missing' }
-    Stop-Service -Name $name
-    Start-Service -Name $name
-    $deadline = [DateTime]::UtcNow.AddMinutes(4)
-    $ready = $false
-    do {
-        try { $ready = (Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 2).StatusCode -eq 200 } catch {}
-        if (!$ready) { Start-Sleep -Seconds 1 }
-    } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
-    if (!$ready) { throw 'Installed restart health failed' }
-    Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
-} finally {
-    if (Get-Service $name -ErrorAction SilentlyContinue) {
-        Stop-Service -Name $name
-        & sc.exe delete $name
-        if ($LASTEXITCODE -ne 0) { throw 'Fixture deletion failed' }
-    }
-    # Keep disposable data and installation for diagnosis; hosted runner expires.
-}
- })
+    if ($code -ne 0) { throw "Full payload installation failed: $code" }
+    $stages = @($output | Where-Object { $_ -match '^INSTALL_STAGE [1-7]$' })
     if (($stages -join ',') -ne ((1..7 | ForEach-Object { "INSTALL_STAGE $_" }) -join ',')) { throw 'Actual installer stage order differs' }
     $journalRoot = Join-Path $env:ProgramFiles "$name-installer-logs"
     $journal = Get-ChildItem -LiteralPath $journalRoot -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (!$journal -or @(Get-Content -LiteralPath $journal.FullName | Where-Object { $_ -match ' stage=[2-7]
-    $svc = Get-CimInstance Win32_Service -Filter "Name='$name'"
-    if ($svc.StartName -ne "NT SERVICE\$name" -or $svc.State -ne 'Running' -or $svc.StartMode -ne 'Auto') { throw 'Installed service state differs' }
-    if ((Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 5).StatusCode -ne 200) { throw 'Installed health failed' }
-    if (!(Get-NetTCPConnection -LocalPort 55447 -State Listen -ErrorAction SilentlyContinue)) { throw 'Installed database listener missing' }
-    Stop-Service -Name $name
-    Start-Service -Name $name
-    $deadline = [DateTime]::UtcNow.AddMinutes(4)
-    $ready = $false
-    do {
-        try { $ready = (Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 2).StatusCode -eq 200 } catch {}
-        if (!$ready) { Start-Sleep -Seconds 1 }
-    } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
-    if (!$ready) { throw 'Installed restart health failed' }
-    Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
-} finally {
-    if (Get-Service $name -ErrorAction SilentlyContinue) {
-        Stop-Service -Name $name
-        & sc.exe delete $name
-        if ($LASTEXITCODE -ne 0) { throw 'Fixture deletion failed' }
-    }
-    # Keep disposable data and installation for diagnosis; hosted runner expires.
-}
- }).Count -ne 6) { throw 'Installer journal stage records missing' }
+    if (!$journal) { throw 'Installer journal missing' }
+    $records = @(Get-Content -LiteralPath $journal.FullName)
+    $recordStages = @($records | ForEach-Object { if ($_ -match ' stage=([2-7])$') { $Matches[1] } else { throw 'Unexpected journal record' } })
+    if (($recordStages -join ',') -ne '2,3,4,5,6,7') { throw 'Installer journal stage records differ' }
     $acl = Get-Acl -LiteralPath $journalRoot
     if (!$acl.AreAccessRulesProtected -or @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -notin @('S-1-5-32-544','S-1-5-18') }).Count) { throw 'Installer journal ACL differs' }
     Write-Host 'PASS: real installer stage sequence and protected diagnostic journal verified'

@@ -25,7 +25,10 @@ jobs:
             $tokens = $null
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
-            if ($errors.Count) { throw ($errors | Out-String) }
+            if ($errors.Count) {
+              foreach ($err in $errors) { Write-Host ("{0}:{1}:{2}: {3}" -f $_.FullName,$err.Extent.StartLineNumber,$err.Extent.StartColumnNumber,$err.Message) }
+              throw 'Native PowerShell syntax validation failed'
+            }
           }
       - name: Compile service host before expensive provisioning
         shell: pwsh
