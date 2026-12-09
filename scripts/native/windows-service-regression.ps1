@@ -247,32 +247,48 @@ exit 73
             $externalSentinel = Join-Path $external 'security-regression.txt'
             [IO.File]::WriteAllText($externalSentinel,'preserve original upload')
             $externalHash = (Get-FileHash -LiteralPath $externalSentinel).Hash
-            # The elevated fixture administrator had read-only access on the
-            # parent data directory. Rename/create requires parent write access.
-            # Grant only the trusted Administrators SID on this disposable
-            # directory, with no inheritance or recursive changes.
+            # Parent Modify alone did not reliably allow setting the reparse
+            # attribute on the newly created directory. Explicitly grant the
+            # trusted fixture administrator inheritable FullControl here only.
             $parentAcl = Get-Acl -LiteralPath $data
-            & icacls.exe $data /grant '*S-1-5-32-544:M'
-            if ($LASTEXITCODE -ne 0) { throw 'Fixture parent modification access failed' }
+            $parentSddl = $parentAcl.Sddl
             try {
-            [IO.Directory]::Move($uploads,$savedUploads)
-            $linked = $false
-            try {
-                New-Item -ItemType Junction -Path $uploads -Target $external | Out-Null
-                $linked = $true
-                Assert-Refused 'Installation reparse point refused'
-                if ((Get-FileHash -LiteralPath $externalSentinel).Hash -ne $externalHash -or (Get-FileHash -LiteralPath (Join-Path $savedUploads 'security-regression.txt')).Hash -ne $sentinelHash) { throw 'Junction target or original uploads modified' }
-                Write-Host 'PASS: service upload junction refused, external target and original uploads preserved'
-            } finally {
-                if ($linked) {
-                    # Remove only the junction, never recursively delete target.
-                    [IO.Directory]::Delete($uploads,$false)
+                & icacls.exe $data /grant '*S-1-5-32-544:(OI)(CI)F'
+                if ($LASTEXITCODE -ne 0) { throw 'Fixture parent modification access failed' }
+                [IO.Directory]::Move($uploads,$savedUploads)
+                try {
+                    & cmd.exe /d /c mklink /J $uploads $external
+                    if ($LASTEXITCODE -ne 0) { throw 'Fixture junction creation failed' }
+                    $junction = Get-Item -LiteralPath $uploads -Force
+                    if (!($junction.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $junction.LinkType -ne 'Junction') { throw 'Fixture is not a junction' }
+                    if ([IO.Path]::GetFullPath([string]$junction.Target) -ne [IO.Path]::GetFullPath($external)) { throw 'Fixture junction target mismatch' }
+                    Write-Host 'PASS: upload junction fixture created and target verified'
+                    Assert-Refused 'Installation reparse point refused'
+                    if ((Get-FileHash -LiteralPath $externalSentinel).Hash -ne $externalHash -or (Get-FileHash -LiteralPath (Join-Path $savedUploads 'security-regression.txt')).Hash -ne $sentinelHash) { throw 'Junction target or original uploads modified' }
+                    Write-Host 'PASS: service upload junction refused, external target and original uploads preserved'
+                } catch {
+                    Write-Host "Junction regression primary error: $($_.Exception.Message)"
+                    throw
+                } finally {
+                    # Check actual filesystem state, including partially created
+                    # junctions. Never recursively remove or delete real uploads.
+                    $entry = Get-Item -LiteralPath $uploads -Force -ErrorAction SilentlyContinue
+                    if ($entry) {
+                        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                            if ($entry.LinkType -ne 'Junction' -or [IO.Path]::GetFullPath([string]$entry.Target) -ne [IO.Path]::GetFullPath($external)) { throw 'Unexpected reparse target; original uploads retained separately' }
+                        } elseif (!$entry.PSIsContainer -or @(Get-ChildItem -LiteralPath $uploads -Force).Count -ne 0) {
+                            throw 'Unexpected nonempty fixture path; original uploads retained separately'
+                        }
+                        [IO.Directory]::Delete($uploads,$false)
+                    }
+                    [IO.Directory]::Move($savedUploads,$uploads)
+                    if ((Get-FileHash -LiteralPath $sentinel).Hash -ne $sentinelHash -or (Get-FileHash -LiteralPath $externalSentinel).Hash -ne $externalHash) { throw 'Junction cleanup changed evidence' }
                 }
-                [IO.Directory]::Move($savedUploads,$uploads)
-            }
             } finally {
                 Set-Acl -LiteralPath $data -AclObject $parentAcl
+                if ((Get-Acl -LiteralPath $data).Sddl -ne $parentSddl) { throw 'Fixture parent ACL restoration mismatch' }
             }
+            Write-Host 'PASS: original uploads restored and parent ACL restored'
         } finally {
             [IO.File]::WriteAllBytes($config,$original)
             Set-Acl -LiteralPath $config -AclObject $originalAcl
