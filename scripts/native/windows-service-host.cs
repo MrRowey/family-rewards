@@ -13,6 +13,9 @@ namespace Lhv.Native {
         readonly object logGate = new object();
         EventWaitHandle stop;
         Process worker;
+        Thread monitor;
+        readonly ManualResetEvent stdoutDone = new ManualResetEvent(false);
+        readonly ManualResetEvent stderrDone = new ManualResetEvent(false);
         bool stopping;
         readonly string logPath;
 
@@ -68,25 +71,30 @@ namespace Lhv.Native {
             worker = new Process();
             worker.StartInfo = info;
             worker.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) {
-                if (e.Data != null) Log(e.Data);
+                if (e.Data != null) Log(e.Data); else stdoutDone.Set();
             };
             worker.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) {
-                if (e.Data != null) Log(e.Data);
+                if (e.Data != null) Log(e.Data); else stderrDone.Set();
             };
             if (!worker.Start()) throw new InvalidOperationException("Launcher did not start");
             worker.BeginOutputReadLine();
             worker.BeginErrorReadLine();
             Log("Launcher started; HTTP health determines readiness.");
-            var monitor = new Thread(MonitorWorker);
+            Process launched = worker;
+            monitor = new Thread(delegate() { MonitorWorker(launched); });
             monitor.IsBackground = true;
             monitor.Start();
         }
 
-        void MonitorWorker() {
-            worker.WaitForExit();
+        void MonitorWorker(Process launched) {
+            // The monitor owns no mutable worker-field access. Use bounded
+            // waits: parameterless WaitForExit also waits for async stream EOF.
+            while (!launched.WaitForExit(1000)) {
+                lock (gate) { if (stopping) return; }
+            }
             lock (gate) {
                 if (stopping) return;
-                Log("Unexpected launcher exit: " + worker.ExitCode + "; requesting SCM recovery.");
+                Log("Unexpected launcher exit: " + launched.ExitCode + "; requesting SCM recovery.");
                 Environment.Exit(1);
             }
         }
@@ -96,31 +104,55 @@ namespace Lhv.Native {
                 if (stopping) return;
                 stopping = true;
             }
+            var clock = Stopwatch.StartNew();
+            Log("Shutdown requested.");
             if (stop != null) stop.Set();
-            if (worker != null) {
+            Process launched = worker;
+            if (launched != null) {
+                bool exited = false;
                 for (int i = 0; i < 24; i++) {
                     if (reportProgress) RequestAdditionalTime(10000);
-                    if (worker.WaitForExit(5000)) {
-                        if (worker.ExitCode != 0) {
-                            Log("Launcher shutdown reported failure: " + worker.ExitCode);
-                            ExitCode = 1;
-                        }
-                        worker.WaitForExit(); // Drain redirected streams.
-                        worker.Dispose();
-                        worker = null;
-                        if (stop != null) stop.Dispose();
-                        Log("Launcher stopped.");
-                        return;
-                    }
+                    if (launched.WaitForExit(5000)) { exited = true; break; }
+                    Log("Waiting for launcher shutdown; elapsed seconds: " + (int)clock.Elapsed.TotalSeconds);
                 }
-                // Never terminate a discovered PostgreSQL PID. Leave the
-                // verified recovery mechanism to the next startup.
-                Log("Launcher stop timed out; terminating only our launcher.");
-                worker.Kill();
-                worker.WaitForExit(10000);
-                ExitCode = 1;
+                if (!exited) {
+                    // Never terminate a discovered PostgreSQL PID.
+                    Log("Launcher stop timed out; terminating only our launcher.");
+                    try { if (!launched.HasExited) launched.Kill(); }
+                    catch (InvalidOperationException) { if (!launched.HasExited) throw; }
+                    if (reportProgress) RequestAdditionalTime(15000);
+                    exited = launched.WaitForExit(10000);
+                    ExitCode = 1;
+                }
+                if (reportProgress) RequestAdditionalTime(15000);
+                bool joined = monitor == null || monitor.Join(5000);
+                if (!joined) {
+                    Log("Launcher monitor join timed out; retaining process handle.");
+                    ExitCode = 1;
+                }
+                if (exited && joined) {
+                    int code = launched.ExitCode;
+                    if (code != 0) {
+                        Log("Launcher shutdown reported failure: " + code);
+                        ExitCode = 1;
+                    }
+                    // Stream callbacks may still be draining. Never perform
+                    // an unbounded WaitForExit() or dispose a live monitor handle.
+                    bool drained = stdoutDone.WaitOne(2000) & stderrDone.WaitOne(2000);
+                    if (drained) { launched.Dispose(); worker = null; }
+                    else {
+                        Log("Launcher output drain timed out; retaining process handle.");
+                        ExitCode = 1;
+                    }
+                    if (drained && ExitCode == 0)
+                        Log("Launcher stopped; monitor joined and streams drained.");
+                } else {
+                    Log("Launcher shutdown incomplete; retaining process handle.");
+                    ExitCode = 1;
+                }
             }
             if (stop != null) stop.Dispose();
+            Log("Shutdown completed; elapsed seconds: " + (int)clock.Elapsed.TotalSeconds + "; exit code: " + ExitCode);
         }
 
         protected override void OnStop() { StopWorker(true); }

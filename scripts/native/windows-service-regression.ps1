@@ -40,6 +40,7 @@ function Assert-NoListener([int]$port) {
     } while ([DateTime]::UtcNow -lt $deadline)
     throw "Port $port remains occupied after stop"
 }
+$primaryFailure = $null
 try {
     & "$target/install-service.ps1" -Name $name -AppPort $appPort -DbPort $dbPort -AcknowledgeUnsigned
     $registered = ServiceInfo
@@ -457,12 +458,39 @@ SELECT (SELECT count(*) FROM "Child" WHERE "id"='ci-db-child' AND "name"='Regres
     Start-Sleep -Seconds 35
     if ((Get-Service -Name $name).Status -ne 'Stopped') { throw 'Manual stop unexpectedly restarted service' }
     Write-Host 'PASS: intentional stop remains stopped'
+ } catch {
+    $primaryFailure = $_
+    Write-Host ("PRIMARY SCM regression failure: " + $_.Exception.Message)
+    Write-Host $_.ScriptStackTrace
+    throw
 } finally {
-    if (Test-Path "$serviceDataRoot/service.log") { Get-Content "$serviceDataRoot/service.log" -Tail 80 }
-    if (Get-Service -Name $name -ErrorAction SilentlyContinue) {
-        Stop-Service -Name $name -ErrorAction Stop
-        & sc.exe delete $name
-        if ($LASTEXITCODE -ne 0) { throw 'Fixture service deletion failed' }
+    try {
+        if (Test-Path "$serviceDataRoot/service.log") { Get-Content "$serviceDataRoot/service.log" -Tail 80 }
+        $fixture = Get-Service -Name $name -ErrorAction SilentlyContinue
+        if ($fixture) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            Write-Host ("Cleanup initial state: " + (ServiceInfo | Select-Object State,ProcessId,ExitCode,ServiceSpecificExitCode,CheckPoint,WaitHint | ConvertTo-Json -Compress))
+            if ($fixture.Status -ne 'Stopped' -and $fixture.Status -ne 'StopPending') {
+                & sc.exe stop $name
+                $stopCode = $LASTEXITCODE
+                $fixture.Refresh()
+                if ($stopCode -ne 0 -and $fixture.Status -notin @('Stopped','StopPending')) { throw "Fixture stop request failed: $stopCode" }
+            }
+            do {
+                $fixture.Refresh()
+                if ($fixture.Status -eq 'Stopped') { break }
+                Write-Host ("Cleanup state: " + (ServiceInfo | Select-Object State,ProcessId,ExitCode,ServiceSpecificExitCode,CheckPoint,WaitHint | ConvertTo-Json -Compress))
+                Start-Sleep -Seconds 5
+            } while ($clock.Elapsed.TotalSeconds -lt 150)
+            if ($fixture.Status -ne 'Stopped') { throw 'Fixture cleanup shutdown deadline exceeded' }
+            Assert-NoListener $appPort
+            Assert-NoListener $dbPort
+            & sc.exe delete $name
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture service deletion failed' }
+        }
+    } catch {
+        Write-Host ("SECONDARY cleanup failure: " + $_.Exception.Message)
+        if (!$primaryFailure) { throw }
     }
     # Preserve fixture data until the disposable runner is destroyed.
 }

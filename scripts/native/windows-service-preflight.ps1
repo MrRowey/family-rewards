@@ -58,6 +58,17 @@ try {
     Stop-Service -Name $name
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_STOP' -Quiet)) { throw 'SCM preflight worker failed to stop' }
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_PRIVILEGE_PASS' -Quiet)) { throw 'Actual service token privilege probe missing' }
+    # Exercise actual SCM start/stop repeatedly, including a prompt stop
+    # before the worker reports readiness. Every clean stop must join and drain.
+    for ($i=0; $i -lt 5; $i++) {
+        $before = @(Select-String -LiteralPath $log -SimpleMatch 'Launcher stopped; monitor joined and streams drained.').Count
+        Start-Service -Name $name
+        Stop-Service -Name $name
+        $after = @(Select-String -LiteralPath $log -SimpleMatch 'Launcher stopped; monitor joined and streams drained.').Count
+        if ($after -ne ($before+1)) { throw 'Shutdown monitor join/drain marker missing' }
+        if ((Get-Service $name).Status -ne 'Stopped') { throw 'Service not stopped' }
+    }
+    Write-Host 'PASS: repeated actual SCM shutdown joins monitor and drains launcher streams'
     Write-Host 'PASS: actual service identity denied package write and creation, permitted private data write'
     Write-Host 'PASS: native SCM virtual account registration, PowerShell execution, actual identity and stop signal preflight'
 } finally {
