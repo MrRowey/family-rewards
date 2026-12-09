@@ -74,6 +74,9 @@ namespace LittleHeroesVillage.Setup
                 if (!form.CompletionText.Contains("http://127.0.0.1:3301/") ||
                     !form.CompletionText.Contains("starts automatically") ||
                     !form.CompletionText.Contains("Closing this installer")) return 36;
+                if (calls != 0) return 39;
+                if (form.AcceptBox.Visible || form.NextButton.Enabled || form.BackButton.Enabled ||
+                    !form.OpenButton.Visible) return 40;
             }
             if (Elevation.LaunchInfo().Verb != "runas" || !Elevation.LaunchInfo().UseShellExecute ||
                 Elevation.LaunchInfo().FileName != Application.ExecutablePath ||
