@@ -86,7 +86,8 @@ namespace LittleHeroesVillage.Setup
             if (ApplicationLaunch.Address != "http://127.0.0.1:3301/" ||
                 ApplicationLaunch.LaunchInfo().FileName != ApplicationLaunch.Address ||
                 ApplicationLaunch.LaunchInfo().Verb == "runas" ||
-                !ApplicationLaunch.LaunchInfo().UseShellExecute) return 37;
+                !ApplicationLaunch.LaunchInfo().UseShellExecute ||
+                !String.IsNullOrEmpty(ApplicationLaunch.LaunchInfo().Arguments)) return 37;
             return 0;
         }
 #endif
