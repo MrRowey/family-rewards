@@ -35,6 +35,10 @@ jobs:
           $output = Join-Path $env:RUNNER_TEMP 'LhvService-compile-check.exe'
           & $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.ServiceProcess.dll "/out:$output" $source
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $output)) { throw 'Service host compilation failed' }
+      - name: Compile and test first-party graphical setup preview
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-setup-regression.ps1 -Output "$env:RUNNER_TEMP/LhvSetup-preview.exe"
       - name: Fast native SCM registration and identity preflight
         shell: pwsh
         run: |
