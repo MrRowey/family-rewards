@@ -31,6 +31,8 @@ Copy-Item 'prisma.config.ts','package.json','package-lock.json' "$Output/migrati
 New-Item -ItemType Directory "$Output/migration/scripts" | Out-Null
 Copy-Item 'scripts/migrate-safe.mjs' "$Output/migration/scripts"
 Copy-Item 'scripts/native/windows-run.ps1' "$Output/run.ps1"
+Copy-Item 'scripts/native/windows-lan-policy.ps1' "$Output/lan-policy.ps1"
+Copy-Item 'scripts/native/windows-lan-settings.ps1' "$Output/lan-settings.ps1"
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (!(Test-Path -LiteralPath $csc)) { throw 'Installed .NET Framework compiler required' }
 $source = Join-Path $PSScriptRoot 'windows-service-host.cs'
