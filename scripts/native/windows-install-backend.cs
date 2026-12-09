@@ -181,10 +181,10 @@ internal static class NativeInstall
     }
     internal static Action<int> Progress;
     private static StreamWriter journal;
-    private static int stage;
+    private static int currentStage;
     private static void Report(int next)
     {
-        stage = next;
+        currentStage = next;
         Console.WriteLine("INSTALL_STAGE " + next);
         if (journal != null) { journal.WriteLine(DateTime.UtcNow.ToString("o") + " stage=" + next); journal.Flush(); }
         if (Progress != null) Progress(next);
@@ -209,7 +209,7 @@ internal static class NativeInstall
     private static int Main(string[] args) { return Execute(args); }
     internal static int Execute(string[] args)
     {
-        stage = 1;
+        currentStage = 1;
         try
         {
             if (args.Length != 1 || args[0] != "--install-unsigned") return 2;
@@ -268,7 +268,7 @@ internal static class NativeInstall
             }
         }
         catch (Exception e) {
-            int code = 10 + stage;
+            int code = 10 + currentStage;
             Console.Error.WriteLine("INSTALL_ERROR " + code + " " + e.Message);
             if (journal != null) { try { journal.WriteLine(DateTime.UtcNow.ToString("o") + " error=" + code + " type=" + e.GetType().Name); journal.Flush(); } catch (IOException) {} }
             return code;
