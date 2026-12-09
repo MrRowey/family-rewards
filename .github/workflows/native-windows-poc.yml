@@ -9,7 +9,7 @@ permissions:
 jobs:
   native:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -68,6 +68,10 @@ jobs:
           }
           if (!(Test-Path "$pg/bin/postgres.exe")) { throw 'PostgreSQL 16 unavailable after provisioning' }
           ./scripts/native/windows-package.ps1 -PostgresRoot $pg -Output "$env:RUNNER_TEMP/lhv-native"
+      - name: Install real native payload and verify health
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-install-full-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"
       - name: Launcher locking and incomplete-state regression tests
         shell: pwsh
         run: |

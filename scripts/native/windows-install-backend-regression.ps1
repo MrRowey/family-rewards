@@ -16,11 +16,16 @@ $zip = Join-Path $work 'lhv-payload.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($payload.FullName,$zip)
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $build = Join-Path $work 'InstallBuild.cs'
-Set-Content -LiteralPath $build -Value ('internal static class InstallBuild {{ internal const string Name = "{0}", Hash = "{1}"; internal const int AppPort = 33318, DbPort = 55448; }}' -f $name,$hash)
+Set-Content -LiteralPath $build -Value ('internal static class InstallBuild {{ internal const string Name = "{0}", Hash = "{1}"; internal const int AppPort = 33318, DbPort = 55448; internal const bool CiFixture = true, StartService = false; }}' -f $name,$hash)
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $exe = Join-Path $work 'LhvInstall.exe'
 & $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.ServiceProcess.dll "/out:$exe" (Join-Path $PSScriptRoot 'windows-install-backend.cs') $build
 if ($LASTEXITCODE -ne 0) { throw 'Installer backend compilation failed' }
+$archiveExe = Join-Path $work 'ArchiveRegression.exe'
+& $csc /nologo /target:exe /platform:x64 /main:ArchiveRegression /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.ServiceProcess.dll "/out:$archiveExe" (Join-Path $PSScriptRoot 'windows-install-backend.cs') (Join-Path $PSScriptRoot 'windows-install-archive-regression.cs') $build
+if ($LASTEXITCODE -ne 0) { throw 'Archive regression compilation failed' }
+& $archiveExe
+if ($LASTEXITCODE -ne 0) { throw 'Archive regression failed' }
 function Invoke-Backend([int]$expected,[string]$marker) {
     $output = & $exe --install-unsigned 2>&1 | Out-String
     $code = $LASTEXITCODE

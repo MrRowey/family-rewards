@@ -9,6 +9,9 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Net.NetworkInformation;
 using System.Threading;
+using System.Net;
+using Microsoft.Win32;
+using System.Runtime.InteropServices;
 
 internal static class NativeInstall
 {
@@ -55,12 +58,13 @@ internal static class NativeInstall
                 (!rule.IdentityReference.Equals(Admin) && !rule.IdentityReference.Equals(SystemSid)))
                 throw new IOException("Unexpected staging ACL");
     }
-    private static void Extract(Stream source, string target)
+    internal static void Extract(Stream source, string target)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long total = 0;
         using (var archive = new ZipArchive(source, ZipArchiveMode.Read, true))
         {
+            if (archive.Entries.Count > 100000) throw new IOException("Payload entry limit");
             foreach (var entry in archive.Entries)
             {
                 string name = entry.FullName.Replace('\\', '/');
@@ -80,7 +84,7 @@ internal static class NativeInstall
                 string path = Path.GetFullPath(Path.Combine(target, relative.Replace('/', Path.DirectorySeparatorChar)));
                 if (!path.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Payload escapes staging");
-                if (dir) { Directory.CreateDirectory(path); continue; }
+                if (dir) { if (entry.Length != 0) throw new IOException("Invalid directory entry"); Directory.CreateDirectory(path); continue; }
                 if (entry.Length < 0 || entry.Length > 3L * 1024 * 1024 * 1024 ||
                     (total += entry.Length) > 4L * 1024 * 1024 * 1024) throw new IOException("Payload size limit");
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -112,6 +116,69 @@ internal static class NativeInstall
             if (proc.ExitCode != 0) throw new IOException("Installer subprocess failed: " + proc.ExitCode);
         }
     }
+    [DllImport("kernel32.dll")]
+    private static extern void GetNativeSystemInfo(out SYSTEM_INFO info);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_INFO
+    {
+        public ushort Architecture, Reserved;
+        public uint PageSize;
+        public IntPtr MinimumAddress, MaximumAddress, ActiveProcessorMask;
+        public uint ProcessorCount, ProcessorType, AllocationGranularity;
+        public ushort ProcessorLevel, ProcessorRevision;
+    }
+    private static void Revalidate(string program, string common)
+    {
+        SYSTEM_INFO info;
+        GetNativeSystemInfo(out info);
+        if (info.Architecture != 9 || !Environment.Is64BitProcess)
+            throw new IOException("Native AMD64 required");
+        using (var version = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+        using (var product = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions"))
+        {
+            if ((int)version.GetValue("CurrentMajorVersionNumber") != 10 ||
+                Int32.Parse((string)version.GetValue("CurrentBuildNumber")) < 22000 ||
+                (!InstallBuild.CiFixture && !String.Equals((string)product.GetValue("ProductType"), "WinNT", StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Windows 11 x64 required");
+        }
+        long gib = 1024L * 1024 * 1024;
+        var a = new DriveInfo(Path.GetPathRoot(program));
+        var b = new DriveInfo(Path.GetPathRoot(common));
+        bool same = String.Equals(a.Name,b.Name,StringComparison.OrdinalIgnoreCase);
+        if (a.AvailableFreeSpace < (same ? 5 : 3) * gib || b.AvailableFreeSpace < 2 * gib)
+            throw new IOException("Insufficient installation storage");
+    }
+    private static void StartHealthy(string name)
+    {
+        using (var service = new ServiceController(name))
+        {
+            service.Start();
+            var deadline = DateTime.UtcNow.AddMinutes(4);
+            while (DateTime.UtcNow < deadline)
+            {
+                service.Refresh();
+                if (service.Status == ServiceControllerStatus.Running)
+                {
+                    try
+                    {
+                        var request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + InstallBuild.AppPort + "/api/health");
+                        request.Proxy = null;
+                        request.AllowAutoRedirect = false;
+                        request.Timeout = 2000;
+                        request.ReadWriteTimeout = 2000;
+                        using (var response = (HttpWebResponse)request.GetResponse())
+                            if (response.StatusCode == HttpStatusCode.OK) return;
+                    }
+                    catch (WebException) { }
+                }
+                Thread.Sleep(500);
+            }
+            // Preserve all evidence; request normal stop, no process killing or data deletion.
+            service.Refresh();
+            if (service.Status == ServiceControllerStatus.Running) service.Stop();
+            throw new IOException("Installed service did not become healthy; installation retained for recovery");
+        }
+    }
     private static int Main(string[] args)
     {
         try
@@ -124,6 +191,7 @@ internal static class NativeInstall
             string program = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             string common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             PlainParents(program); PlainParents(common);
+            Revalidate(program, common);
             string target = Path.Combine(program, name), data = Path.Combine(common, name);
             Fresh(name, target, data);
             foreach (var listener in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
@@ -152,6 +220,7 @@ internal static class NativeInstall
                 " -AppPort " + InstallBuild.AppPort + " -DbPort " + InstallBuild.DbPort +
                 " -AcknowledgeUnsigned", target, 240000);
             Console.WriteLine("PASS: pinned payload staged and native service registered");
+            if (InstallBuild.StartService) { StartHealthy(name); Console.WriteLine("PASS: installed native service HTTP readiness verified"); }
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
