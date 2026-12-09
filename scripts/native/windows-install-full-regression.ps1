@@ -9,7 +9,7 @@ if ((Test-Path $target) -or (Test-Path $data) -or (Get-Service $name -ErrorActio
 try {
     & (Join-Path $PSScriptRoot 'windows-install-build.ps1') -Bundle $Bundle -Output $out -CiFixture
     & (Join-Path $out 'LhvInstall.exe') --integration-test
-    if ($LASTEXITCODE -ne 0) { throw 'Integrated wizard regression failed' }
+    if ($LASTEXITCODE -ne 0) { throw "Integrated wizard regression failed (assertion exit code: $LASTEXITCODE)" }
     Write-Host 'PASS: integrated wizard consent, duplicate UI guard, cancellation result and fixed same-executable UAC launch contract'
     $lock = [IO.File]::Open((Join-Path $env:ProgramFiles "$name.install.lock"),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
     try {
