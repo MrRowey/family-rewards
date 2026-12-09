@@ -1,5 +1,8 @@
 using System;
 using System.Drawing;
+using System.Diagnostics;
+using System.ComponentModel;
+using System.Threading.Tasks;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Security.Principal;
@@ -19,11 +22,50 @@ namespace LittleHeroesVillage.Setup
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length == 1 && args[0] == "--self-test")
                 return SelfTest();
+#if INTEGRATED
+            if (args.Length == 1 && args[0] == "--install-unsigned")
+                return NativeInstall.Execute(args);
+            if (args.Length == 1 && args[0] == "--integration-test")
+                return IntegrationTest();
+#endif
             if (args.Length != 0) return 2;
+#if INTEGRATED
+            using (var form = new SetupForm(Prerequisites.Read, Elevation.Install)) Application.Run(form);
+#else
             using (var form = new SetupForm()) Application.Run(form);
+#endif
             return 0;
         }
 
+#if INTEGRATED
+        private static int IntegrationTest()
+        {
+            var ok = new CheckResult("Synthetic", true, "Ready");
+            int calls = 0;
+            using (var form = new SetupForm(delegate { return new[] { ok }; }, delegate { calls++; return 1223; }))
+            {
+                form.Advance();
+                if (calls != 0 || form.CurrentPage != 0) return 20;
+                form.AcceptBox.Checked = true;
+                form.Advance(); form.Advance();
+                if (!form.NextButton.Enabled || !form.CanInstall()) return 21;
+                form.AcceptBox.Checked = false;
+                if (form.CanInstall()) return 22;
+                form.AcceptBox.Checked = true;
+                form.InstallBusy = true;
+                if (form.CanInstall()) return 23;
+                form.InstallBusy = false;
+                if (!form.CanInstall()) return 24;
+                if (Elevation.ResultText(1223).IndexOf("cancelled", StringComparison.OrdinalIgnoreCase) < 0) return 25;
+                if (Elevation.ResultText(1).IndexOf("failed", StringComparison.OrdinalIgnoreCase) < 0) return 26;
+                if (calls != 0) return 27;
+            }
+            if (Elevation.LaunchInfo().Verb != "runas" || !Elevation.LaunchInfo().UseShellExecute ||
+                Elevation.LaunchInfo().FileName != Application.ExecutablePath ||
+                Elevation.LaunchInfo().Arguments != "--install-unsigned") return 28;
+            return 0;
+        }
+#endif
         private static int SelfTest()
         {
             var healthy = new CheckResult("Synthetic prerequisite", true, "Ready");
@@ -164,6 +206,35 @@ namespace LittleHeroesVillage.Setup
         }
     }
 
+#if INTEGRATED
+    internal static class Elevation
+    {
+        internal static ProcessStartInfo LaunchInfo()
+        {
+            return new ProcessStartInfo(Application.ExecutablePath, "--install-unsigned") {
+                UseShellExecute = true, Verb = "runas",
+                WorkingDirectory = Path.GetDirectoryName(Application.ExecutablePath)
+            };
+        }
+        internal static int Install()
+        {
+            try {
+                using (var child = Process.Start(LaunchInfo())) {
+                    if (child == null) return 1;
+                    child.WaitForExit();
+                    return child.ExitCode;
+                }
+            } catch (Win32Exception e) { return e.NativeErrorCode == 1223 ? 1223 : 1; }
+            catch (Exception) { return 1; }
+        }
+        internal static string ResultText(int code)
+        {
+            if (code == 1223) return "Administrator approval cancelled. No installation was started.";
+            if (code == 0) return "Installation completed and application health verified.";
+            return "Installation failed or could not be started. Existing or partial data is retained; check the service diagnostics before retrying.";
+        }
+    }
+#endif
     internal sealed class SetupForm : Form
     {
         internal int CurrentPage { get; private set; }
@@ -175,12 +246,18 @@ namespace LittleHeroesVillage.Setup
 
         private readonly Func<CheckResult[]> probe;
         private readonly Button refresh;
+        private readonly Func<int> install;
+        internal bool InstallBusy;
+        private bool installed;
+        private readonly Label notice;
         private CheckResult[] checks = new CheckResult[0];
         internal SetupForm() : this(Prerequisites.Read) { }
-        internal SetupForm(Func<CheckResult[]> probe)
+        internal SetupForm(Func<CheckResult[]> probe) : this(probe, null) { }
+        internal SetupForm(Func<CheckResult[]> probe, Func<int> install)
         {
             this.probe = probe;
-            Text = "Little Heroes Village Setup - development preview";
+            this.install = install;
+            Text = "Little Heroes Village Setup - internal candidate";
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(780, 560);
             MinimumSize = new Size(720, 520);
@@ -197,11 +274,11 @@ namespace LittleHeroesVillage.Setup
             heading = new Label { AutoSize = true, Font = new Font(Font.FontFamily, 20, FontStyle.Bold),
                 ForeColor = Color.FromArgb(32, 74, 91), Margin = new Padding(0, 0, 0, 18) };
             body = new Label { Dock = DockStyle.Fill, AutoSize = false };
-            AcceptBox = new CheckBox { AutoSize = true, Text = "I understand this unsigned development preview does not install anything." };
+            AcceptBox = new CheckBox { AutoSize = true, Text = install == null ? "I understand this unsigned preview does not install anything." : "I trust the source of this unsigned internal candidate and approve a fresh installation." };
             AcceptBox.CheckedChanged += delegate { RenderPage(); };
             refresh = new Button { Text = "Recheck system", AutoSize = true };
             refresh.Click += delegate { RunChecks(); RenderPage(); };
-            var notice = new Label { AutoSize = true, Text = "Development preview - installation is not enabled." };
+            notice = new Label { AutoSize = true, Text = install == null ? "Development preview - installation is not enabled." : "Unsigned internal candidate - not approved for public distribution." };
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
             var cancel = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
             NextButton = new Button { Text = "Next", AutoSize = true };
@@ -218,6 +295,7 @@ namespace LittleHeroesVillage.Setup
             layout.Controls.Add(notice, 0, 4);
             layout.Controls.Add(buttons, 0, 5);
             Controls.Add(layout);
+            FormClosing += delegate(object sender, FormClosingEventArgs e) { if (InstallBusy) e.Cancel = true; };
             CancelButton = cancel;
             AcceptButton = NextButton;
             RenderPage();
@@ -236,8 +314,33 @@ namespace LittleHeroesVillage.Setup
             catch (Exception) { checks = new[] { new CheckResult("System checks", false, "Verification failed safely.") }; }
         }
 
+        internal bool CanInstall()
+        {
+            return install != null && CurrentPage == 2 && AcceptBox.Checked && Ready() && !InstallBusy && !installed;
+        }
+        private async void BeginInstallation()
+        {
+            if (!CanInstall()) return;
+            RunChecks();
+            if (!CanInstall()) { CurrentPage = 1; RenderPage(); return; }
+            InstallBusy = true;
+            RenderPage();
+            notice.Text = "Installation in progress. Administrator approval may be required.";
+            int code;
+            try { code = await Task.Run(install); }
+            catch (Exception) { code = 1; }
+            InstallBusy = false;
+            installed = code == 0;
+            if (code != 1223 && !installed) { CurrentPage = 1; RunChecks(); }
+            RenderPage();
+#if INTEGRATED
+            notice.Text = Elevation.ResultText(code);
+#endif
+        }
         internal void Advance()
         {
+            if (InstallBusy || installed) return;
+            if (CurrentPage == 2) { BeginInstallation(); return; }
             if (CurrentPage == 0 && AcceptBox.Checked) { CurrentPage = 1; RunChecks(); }
             else if (CurrentPage == 1 && Ready()) CurrentPage = 2;
             RenderPage();
@@ -245,7 +348,7 @@ namespace LittleHeroesVillage.Setup
 
         internal void GoBack()
         {
-            if (CurrentPage > 0) CurrentPage--;
+            if (!InstallBusy && !installed && CurrentPage > 0) CurrentPage--;
             RenderPage();
         }
 
@@ -254,19 +357,19 @@ namespace LittleHeroesVillage.Setup
             heading.Text = CurrentPage == 0 ? "1 of 3 - Welcome to Little Heroes Village" :
                 CurrentPage == 1 ? "2 of 3 - System checks" : "3 of 3 - Installation overview";
             if (CurrentPage == 0)
-                body.Text = "A local home for family chores, rewards and little achievements.\r\n\r\nThis unsigned preview makes no installation changes. No Docker Desktop is required by the planned native installer.";
+                body.Text = "A local home for family chores, rewards and little achievements.\r\n\r\nThis unsigned internal candidate requires trusted source verification. No Docker Desktop is required.";
             else if (CurrentPage == 1)
             {
                 var lines = new List<string>();
                 foreach (var check in checks) lines.Add((check.Ready ? "OK: " : "BLOCKED: ") + check.Name + " - " + check.Detail);
                 body.Text = String.Join("\r\n\r\n", lines.ToArray());
             }
-            else body.Text = "Planned fresh installation: local application on port 3301 and private PostgreSQL on port 55432.\r\n\r\nSystem checks are snapshots only and will be repeated by the future elevated backend. Installation is not yet enabled.";
+            else body.Text = "Fresh installation: local application on port 3301 and private PostgreSQL on port 55432.\r\n\r\nSystem checks are snapshots and will be repeated by the elevated backend." + (install == null ? " Installation is not enabled." : " Windows will request administrator approval.");
             AcceptBox.Visible = CurrentPage == 0;
             refresh.Visible = CurrentPage == 1;
-            BackButton.Enabled = CurrentPage > 0;
-            NextButton.Enabled = (CurrentPage == 0 && AcceptBox.Checked) || (CurrentPage == 1 && Ready());
-            NextButton.Text = CurrentPage == 2 ? "Install (unavailable)" : "Next";
+            BackButton.Enabled = CurrentPage > 0 && !InstallBusy && !installed;
+            NextButton.Enabled = !InstallBusy && !installed && ((CurrentPage == 0 && AcceptBox.Checked) || (CurrentPage == 1 && Ready()) || CanInstall());
+            NextButton.Text = CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "Install") : "Next";
         }
     }
 }

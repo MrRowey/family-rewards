@@ -8,6 +8,16 @@ $out = Join-Path $env:RUNNER_TEMP "candidate-$name"
 if ((Test-Path $target) -or (Test-Path $data) -or (Get-Service $name -ErrorAction SilentlyContinue)) { throw 'Fixture exists' }
 try {
     & (Join-Path $PSScriptRoot 'windows-install-build.ps1') -Bundle $Bundle -Output $out -CiFixture
+    & (Join-Path $out 'LhvInstall.exe') --integration-test
+    if ($LASTEXITCODE -ne 0) { throw 'Integrated wizard regression failed' }
+    Write-Host 'PASS: integrated wizard consent, duplicate UI guard, cancellation result and fixed same-executable UAC launch contract'
+    $lock = [IO.File]::Open((Join-Path $env:ProgramFiles "$name.install.lock"),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    try {
+        & (Join-Path $out 'LhvInstall.exe') --install-unsigned
+        if ($LASTEXITCODE -ne 1) { throw 'Concurrent installer not refused' }
+        if ((Test-Path $target) -or (Test-Path $data) -or (Get-Service $name -ErrorAction SilentlyContinue)) { throw 'Concurrent installer created state' }
+    } finally { $lock.Dispose() }
+    Write-Host 'PASS: concurrent elevated installation refused without creating installation state'
     & (Join-Path $out 'LhvInstall.exe') --install-unsigned
     if ($LASTEXITCODE -ne 0) { throw 'Full payload installation failed' }
     $svc = Get-CimInstance Win32_Service -Filter "Name='$name'"

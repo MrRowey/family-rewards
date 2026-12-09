@@ -179,7 +179,8 @@ internal static class NativeInstall
             throw new IOException("Installed service did not become healthy; installation retained for recovery");
         }
     }
-    private static int Main(string[] args)
+    private static int Main(string[] args) { return Execute(args); }
+    internal static int Execute(string[] args)
     {
         try
         {
@@ -192,6 +193,13 @@ internal static class NativeInstall
             string common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             PlainParents(program); PlainParents(common);
             Revalidate(program, common);
+            // Protected lock under Program Files serializes elevated installs
+            // across sessions. Keep file after exit; never delete a live lock.
+            string lockPath = Path.Combine(program, name + ".install.lock");
+            if (Exists(lockPath) && (File.GetAttributes(lockPath) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Unsafe installation lock");
+            using (var installLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
             string target = Path.Combine(program, name), data = Path.Combine(common, name);
             Fresh(name, target, data);
             foreach (var listener in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
@@ -222,6 +230,7 @@ internal static class NativeInstall
             Console.WriteLine("PASS: pinned payload staged and native service registered");
             if (InstallBuild.StartService) { StartHealthy(name); Console.WriteLine("PASS: installed native service HTTP readiness verified"); }
             return 0;
+            }
         }
         catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
     }

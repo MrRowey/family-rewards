@@ -21,7 +21,7 @@ $build = Join-Path $Output 'InstallBuild.cs'
 Set-Content -LiteralPath $build -Value ('internal static class InstallBuild {{ internal const string Name = "{0}", Hash = "{1}"; internal const int AppPort = {2}, DbPort = {3}; internal const bool CiFixture = {4}, StartService = true; }}' -f $name,$hash,$app,$db,$ci)
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $exe = Join-Path $Output 'LhvInstall.exe'
-& $csc /nologo /target:exe /platform:x64 /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.ServiceProcess.dll "/out:$exe" (Join-Path $PSScriptRoot 'windows-install-backend.cs') $build
+& $csc /nologo /target:exe /platform:x64 /optimize+ /define:INTEGRATED /main:LittleHeroesVillage.Setup.Program /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.ServiceProcess.dll "/out:$exe" (Join-Path $PSScriptRoot 'windows-install-backend.cs') (Join-Path $PSScriptRoot 'windows-setup.cs') $build
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Candidate compilation failed' }
 Remove-Item -LiteralPath $build
 @("$( (Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant())  LhvInstall.exe","$hash  lhv-payload.zip") | Set-Content -LiteralPath (Join-Path $Output 'SHA256SUMS.txt') -Encoding ascii
