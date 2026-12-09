@@ -47,6 +47,7 @@ namespace LittleHeroesVillage.Setup
                 // Show the actual form so Visible reflects page state rather than a hidden ancestor.
                 form.Show();
                 if (form.Visible == false) return 41;
+                if (!form.GraphicalContract()) return 42;
                 form.Advance();
                 if (calls != 0 || form.CurrentPage != 0) return 20;
                 form.AcceptBox.Checked = true;
@@ -78,6 +79,7 @@ namespace LittleHeroesVillage.Setup
                     !form.CompletionText.Contains("starts automatically") ||
                     !form.CompletionText.Contains("Closing this installer")) return 36;
                 if (calls != 0) return 39;
+                if (!form.GraphicalContract()) return 43;
                 if (form.AcceptBox.Visible || form.NextButton.Enabled || form.BackButton.Enabled ||
                     !form.OpenButton.Visible) return 40;
             }
@@ -343,7 +345,7 @@ namespace LittleHeroesVillage.Setup
         internal bool IsCompleted { get { return installed; } }
         internal string CompletionText { get { return body.Text; } }
         private readonly Label heading;
-        private readonly Label body;
+        private readonly TextBox body;
 
         private readonly Func<CheckResult[]> probe;
         private readonly Button refresh;
@@ -351,6 +353,8 @@ namespace LittleHeroesVillage.Setup
         internal bool InstallBusy;
         private bool installed;
         private readonly Label notice;
+        private readonly Button closeButton;
+        private readonly TableLayoutPanel layout;
         private CheckResult[] checks = new CheckResult[0];
         internal SetupForm() : this(Prerequisites.Read) { }
         internal SetupForm(Func<CheckResult[]> probe) : this(probe, null) { }
@@ -364,8 +368,9 @@ namespace LittleHeroesVillage.Setup
             MinimumSize = new Size(720, 520);
             AutoScaleMode = AutoScaleMode.Font;
             Font = new Font("Segoe UI", 10);
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill,
+            layout = new TableLayoutPanel { Dock = DockStyle.Fill,
                 Padding = new Padding(24), ColumnCount = 1, RowCount = 6 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -373,15 +378,22 @@ namespace LittleHeroesVillage.Setup
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             heading = new Label { AutoSize = true, Font = new Font(Font.FontFamily, 20, FontStyle.Bold),
-                ForeColor = Color.FromArgb(32, 74, 91), Margin = new Padding(0, 0, 0, 18) };
-            body = new Label { Dock = DockStyle.Fill, AutoSize = false };
+                ForeColor = SystemColors.WindowText, Margin = new Padding(0, 0, 0, 18),
+                AccessibleName = "Setup stage", AccessibleRole = AccessibleRole.StaticText };
+            body = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
+                WordWrap = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
+                BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText,
+                AccessibleName = "Setup instructions", TabIndex = 0 };
             AcceptBox = new CheckBox { AutoSize = true, Text = install == null ? "I understand this unsigned preview does not install anything." : "I trust the source of this unsigned internal candidate and approve a fresh installation." };
+            AcceptBox.AccessibleName = "Installation acknowledgement";
+            AcceptBox.TabIndex = 1;
             AcceptBox.CheckedChanged += delegate { RenderPage(); };
-            refresh = new Button { Text = "Recheck system", AutoSize = true };
+            refresh = new Button { Text = "&Recheck system", AutoSize = true, TabIndex = 2 };
             refresh.Click += delegate { RunChecks(); RenderPage(); };
             notice = new Label { AutoSize = true, Text = install == null ? "Development preview - installation is not enabled." : "Unsigned internal candidate - not approved for public distribution." };
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-            var cancel = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
+            closeButton = new Button { Text = "&Close", AutoSize = true, TabIndex = 3 };
+            closeButton.Click += delegate { Close(); };
             OpenButton = new Button { Text = "Open Little Heroes Village", AutoSize = true, Visible = false };
             OpenButton.Click += delegate {
 #if INTEGRATED
@@ -389,11 +401,13 @@ namespace LittleHeroesVillage.Setup
                     MessageBox.Show(this, "Could not open your browser automatically. Open " + ApplicationLaunch.Address + " manually.", "Little Heroes Village", MessageBoxButtons.OK, MessageBoxIcon.Information);
 #endif
             };
-            NextButton = new Button { Text = "Next", AutoSize = true };
-            BackButton = new Button { Text = "Back", AutoSize = true };
+            NextButton = new Button { Text = "Next", AutoSize = true, TabIndex = 1 };
+            BackButton = new Button { Text = "&Back", AutoSize = true, TabIndex = 0 };
+            OpenButton.TabIndex = 2;
+            buttons.TabIndex = 3;
             NextButton.Click += delegate { Advance(); };
             BackButton.Click += delegate { GoBack(); };
-            buttons.Controls.Add(cancel);
+            buttons.Controls.Add(closeButton);
             buttons.Controls.Add(OpenButton);
             buttons.Controls.Add(NextButton);
             buttons.Controls.Add(BackButton);
@@ -405,9 +419,28 @@ namespace LittleHeroesVillage.Setup
             layout.Controls.Add(buttons, 0, 5);
             Controls.Add(layout);
             FormClosing += delegate(object sender, FormClosingEventArgs e) { if (InstallBusy) e.Cancel = true; };
-            CancelButton = cancel;
+            CancelButton = closeButton;
+            layout.SizeChanged += delegate { UpdateTextWidth(); };
             AcceptButton = NextButton;
             RenderPage();
+        }
+
+        private void UpdateTextWidth()
+        {
+            int width = Math.Max(100, layout.ClientSize.Width - layout.Padding.Horizontal - 12);
+            heading.MaximumSize = new Size(width, 0);
+            AcceptBox.MaximumSize = new Size(width, 0);
+            notice.MaximumSize = new Size(width, 0);
+        }
+
+        internal bool GraphicalContract()
+        {
+            return body.Multiline && body.ReadOnly && body.WordWrap && body.ScrollBars == ScrollBars.Vertical &&
+                body.TabStop && body.AccessibleName == "Setup instructions" &&
+                AcceptBox.AccessibleName == "Installation acknowledgement" &&
+                closeButton.Enabled == !InstallBusy &&
+                (installed ? AcceptButton == OpenButton : AcceptButton == NextButton) &&
+                body.Width > 0 && body.Height > 0 && closeButton.Width > 0 && closeButton.Height > 0;
         }
 
         private bool Ready()
@@ -492,11 +525,17 @@ namespace LittleHeroesVillage.Setup
             else body.Text = "Fresh installation: local application on port 3301 and private PostgreSQL on port 55432.\r\n\r\nSystem checks are snapshots and will be repeated by the elevated backend." + (install == null ? " Installation is not enabled." : " Windows will request administrator approval.");
             AcceptBox.Visible = CurrentPage == 0;
             refresh.Visible = CurrentPage == 1 && !installed;
+            refresh.Enabled = !InstallBusy;
+            closeButton.Enabled = !InstallBusy;
+            AcceptButton = installed ? OpenButton : NextButton;
             OpenButton.Visible = installed;
             OpenButton.Enabled = installed && !InstallBusy;
             BackButton.Enabled = CurrentPage > 0 && !InstallBusy && !installed;
             NextButton.Enabled = !InstallBusy && !installed && ((CurrentPage == 0 && AcceptBox.Checked) || (CurrentPage == 1 && Ready()) || CanInstall());
-            NextButton.Text = installed ? "Installed" : CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "Install") : "Next";
+            NextButton.Text = installed ? "Installed" : CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "&Install") : "&Next";
+            body.SelectionStart = 0;
+            body.SelectionLength = 0;
+            body.ScrollToCaret();
         }
     }
 }
