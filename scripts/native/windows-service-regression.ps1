@@ -247,7 +247,15 @@ exit 73
             $externalSentinel = Join-Path $external 'security-regression.txt'
             [IO.File]::WriteAllText($externalSentinel,'preserve original upload')
             $externalHash = (Get-FileHash -LiteralPath $externalSentinel).Hash
-            Move-Item -LiteralPath $uploads -Destination $savedUploads
+            # The elevated fixture administrator had read-only access on the
+            # parent data directory. Rename/create requires parent write access.
+            # Grant only the trusted Administrators SID on this disposable
+            # directory, with no inheritance or recursive changes.
+            $parentAcl = Get-Acl -LiteralPath $data
+            & icacls.exe $data /grant '*S-1-5-32-544:M'
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture parent modification access failed' }
+            try {
+            [IO.Directory]::Move($uploads,$savedUploads)
             $linked = $false
             try {
                 New-Item -ItemType Junction -Path $uploads -Target $external | Out-Null
@@ -260,7 +268,10 @@ exit 73
                     # Remove only the junction, never recursively delete target.
                     [IO.Directory]::Delete($uploads,$false)
                 }
-                Move-Item -LiteralPath $savedUploads -Destination $uploads
+                [IO.Directory]::Move($savedUploads,$uploads)
+            }
+            } finally {
+                Set-Acl -LiteralPath $data -AclObject $parentAcl
             }
         } finally {
             [IO.File]::WriteAllBytes($config,$original)
