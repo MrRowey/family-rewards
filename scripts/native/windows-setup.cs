@@ -48,6 +48,9 @@ namespace LittleHeroesVillage.Setup
                 form.Show();
                 if (form.Visible == false) return 41;
                 if (!form.GraphicalContract()) return 42;
+                form.Size = form.MinimumSize;
+                form.PerformLayout();
+                if (!form.GraphicalContract()) return 44;
                 form.Advance();
                 if (calls != 0 || form.CurrentPage != 0) return 20;
                 form.AcceptBox.Checked = true;
@@ -80,6 +83,7 @@ namespace LittleHeroesVillage.Setup
                     !form.CompletionText.Contains("Closing this installer")) return 36;
                 if (calls != 0) return 39;
                 if (!form.GraphicalContract()) return 43;
+                if (!form.TrySelectCompletionAddress()) return 45;
                 if (form.AcceptBox.Visible || form.NextButton.Enabled || form.BackButton.Enabled ||
                     !form.OpenButton.Visible) return 40;
             }
@@ -421,6 +425,7 @@ namespace LittleHeroesVillage.Setup
             FormClosing += delegate(object sender, FormClosingEventArgs e) { if (InstallBusy) e.Cancel = true; };
             CancelButton = closeButton;
             layout.SizeChanged += delegate { UpdateTextWidth(); };
+            UpdateTextWidth();
             AcceptButton = NextButton;
             RenderPage();
         }
@@ -441,6 +446,16 @@ namespace LittleHeroesVillage.Setup
                 closeButton.Enabled == !InstallBusy &&
                 (installed ? AcceptButton == OpenButton : AcceptButton == NextButton) &&
                 body.Width > 0 && body.Height > 0 && closeButton.Width > 0 && closeButton.Height > 0;
+        }
+
+        internal bool TrySelectCompletionAddress()
+        {
+            if (!installed) return false;
+            const string address = "http://127.0.0.1:3301/";
+            int index = body.Text.IndexOf(address, StringComparison.Ordinal);
+            if (index < 0) return false;
+            body.Select(index, address.Length);
+            return body.SelectedText == address;
         }
 
         private bool Ready()
@@ -535,7 +550,7 @@ namespace LittleHeroesVillage.Setup
             NextButton.Text = installed ? "Installed" : CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "&Install") : "&Next";
             body.SelectionStart = 0;
             body.SelectionLength = 0;
-            body.ScrollToCaret();
+            if (body.IsHandleCreated) body.ScrollToCaret();
         }
     }
 }
