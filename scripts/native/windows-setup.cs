@@ -59,12 +59,29 @@ namespace LittleHeroesVillage.Setup
                 if (Elevation.ResultText(1223).IndexOf("cancelled", StringComparison.OrdinalIgnoreCase) < 0) return 25;
                 if (Elevation.ResultText(1).IndexOf("failed", StringComparison.OrdinalIgnoreCase) < 0) return 26;
                 if (calls != 0) return 27;
+                if (form.CurrentPage != 2 || form.OpenButton.Visible || form.IsCompleted) return 31;
+                form.CompleteInstallation(1223);
+                if (form.IsCompleted || form.CurrentPage != 2 || form.OpenButton.Visible) return 32;
+                form.CompleteInstallation(1);
+                if (form.IsCompleted || form.CurrentPage == 3 || form.OpenButton.Visible) return 33;
+                form.CompleteInstallation(0);
+                if (!form.IsCompleted || form.CurrentPage != 3 || !form.OpenButton.Visible ||
+                    !form.OpenButton.Enabled || form.BackButton.Enabled || form.NextButton.Enabled || form.CanInstall()) return 34;
+                form.GoBack(); form.Advance(); form.CompleteInstallation(1223);
+                if (!form.IsCompleted || form.CurrentPage != 3) return 35;
+                if (!form.CompletionText.Contains("http://127.0.0.1:3301/") ||
+                    !form.CompletionText.Contains("starts automatically") ||
+                    !form.CompletionText.Contains("Closing this installer")) return 36;
             }
             if (Elevation.LaunchInfo().Verb != "runas" || !Elevation.LaunchInfo().UseShellExecute ||
                 Elevation.LaunchInfo().FileName != Application.ExecutablePath ||
                 Elevation.LaunchInfo().Arguments != "--install-unsigned") return 28;
             for (int i=1;i<=7;i++) if (ElevatedProgress.StageText(i).Contains("unavailable")) return 29;
             if (!Elevation.ResultText(13).Contains("LHV-13") || !Elevation.ResultText(16).Contains("PostgreSQL")) return 30;
+            if (ApplicationLaunch.Address != "http://127.0.0.1:3301/" ||
+                ApplicationLaunch.LaunchInfo().FileName != ApplicationLaunch.Address ||
+                ApplicationLaunch.LaunchInfo().Verb == "runas" ||
+                !ApplicationLaunch.LaunchInfo().UseShellExecute) return 37;
             return 0;
         }
 #endif
@@ -286,12 +303,32 @@ namespace LittleHeroesVillage.Setup
         }
     }
 #endif
+#if INTEGRATED
+    internal static class ApplicationLaunch
+    {
+        internal const string Address = "http://127.0.0.1:3301/";
+        // Invoked only by the original non-elevated setup process, never by the
+        // administrator backend. The fixed URL is not user-controlled.
+        internal static ProcessStartInfo LaunchInfo()
+        {
+            return new ProcessStartInfo(Address) { UseShellExecute = true };
+        }
+        internal static bool Open()
+        {
+            try { using (var browser = Process.Start(LaunchInfo())) { return browser != null; } }
+            catch (Exception) { return false; }
+        }
+    }
+#endif
     internal sealed class SetupForm : Form
     {
         internal int CurrentPage { get; private set; }
         internal readonly CheckBox AcceptBox;
         internal readonly Button BackButton;
         internal readonly Button NextButton;
+        internal readonly Button OpenButton;
+        internal bool IsCompleted { get { return installed; } }
+        internal string CompletionText { get { return body.Text; } }
         private readonly Label heading;
         private readonly Label body;
 
@@ -332,11 +369,19 @@ namespace LittleHeroesVillage.Setup
             notice = new Label { AutoSize = true, Text = install == null ? "Development preview - installation is not enabled." : "Unsigned internal candidate - not approved for public distribution." };
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
             var cancel = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
+            OpenButton = new Button { Text = "Open Little Heroes Village", AutoSize = true, Visible = false };
+            OpenButton.Click += delegate {
+#if INTEGRATED
+                if (installed && !ApplicationLaunch.Open())
+                    MessageBox.Show(this, "Could not open your browser automatically. Open " + ApplicationLaunch.Address + " manually.", "Little Heroes Village", MessageBoxButtons.OK, MessageBoxIcon.Information);
+#endif
+            };
             NextButton = new Button { Text = "Next", AutoSize = true };
             BackButton = new Button { Text = "Back", AutoSize = true };
             NextButton.Click += delegate { Advance(); };
             BackButton.Click += delegate { GoBack(); };
             buttons.Controls.Add(cancel);
+            buttons.Controls.Add(OpenButton);
             buttons.Controls.Add(NextButton);
             buttons.Controls.Add(BackButton);
             layout.Controls.Add(heading, 0, 0);
@@ -381,8 +426,21 @@ namespace LittleHeroesVillage.Setup
             try { code = await Task.Run(install); }
             catch (Exception) { code = 1; }
             InstallBusy = false;
-            installed = code == 0;
-            if (code != 1223 && !installed) { CurrentPage = 1; RunChecks(); }
+            CompleteInstallation(code);
+        }
+        internal void CompleteInstallation(int code)
+        {
+            if (installed) return; // A successful installation is terminal.
+            if (code == 0)
+            {
+                installed = true;
+                CurrentPage = 3;
+            }
+            else if (code != 1223)
+            {
+                CurrentPage = 1;
+                RunChecks();
+            }
             RenderPage();
 #if INTEGRATED
             notice.Text = Elevation.ResultText(code);
@@ -405,9 +463,12 @@ namespace LittleHeroesVillage.Setup
 
         private void RenderPage()
         {
-            heading.Text = CurrentPage == 0 ? "1 of 3 - Welcome to Little Heroes Village" :
+            heading.Text = installed ? "Installation complete - Little Heroes Village" :
+                CurrentPage == 0 ? "1 of 3 - Welcome to Little Heroes Village" :
                 CurrentPage == 1 ? "2 of 3 - System checks" : "3 of 3 - Installation overview";
-            if (CurrentPage == 0)
+            if (installed)
+                body.Text = "Little Heroes Village is installed and the Windows background service is registered. The application passed its local health check.\r\n\r\nThe service starts automatically with Windows, including before you sign in. Closing this installer does not stop Little Heroes Village.\r\n\r\nOpen http://127.0.0.1:3301/ to use your family dashboard. If your browser cannot be opened here, copy that address into any browser on this computer. Fresh families complete setup in the existing web onboarding wizard.";
+            else if (CurrentPage == 0)
                 body.Text = "A local home for family chores, rewards and little achievements.\r\n\r\nThis unsigned internal candidate requires trusted source verification. No Docker Desktop is required.";
             else if (CurrentPage == 1)
             {
@@ -417,10 +478,12 @@ namespace LittleHeroesVillage.Setup
             }
             else body.Text = "Fresh installation: local application on port 3301 and private PostgreSQL on port 55432.\r\n\r\nSystem checks are snapshots and will be repeated by the elevated backend." + (install == null ? " Installation is not enabled." : " Windows will request administrator approval.");
             AcceptBox.Visible = CurrentPage == 0;
-            refresh.Visible = CurrentPage == 1;
+            refresh.Visible = CurrentPage == 1 && !installed;
+            OpenButton.Visible = installed;
+            OpenButton.Enabled = installed && !InstallBusy;
             BackButton.Enabled = CurrentPage > 0 && !InstallBusy && !installed;
             NextButton.Enabled = !InstallBusy && !installed && ((CurrentPage == 0 && AcceptBox.Checked) || (CurrentPage == 1 && Ready()) || CanInstall());
-            NextButton.Text = CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "Install") : "Next";
+            NextButton.Text = installed ? "Installed" : CurrentPage == 2 ? (install == null ? "Install (unavailable)" : "Install") : "Next";
         }
     }
 }
