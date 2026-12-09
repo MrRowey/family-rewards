@@ -44,6 +44,9 @@ namespace LittleHeroesVillage.Setup
             int calls = 0;
             using (var form = new SetupForm(delegate { return new[] { ok }; }, delegate { calls++; return 1223; }))
             {
+                // Show the actual form so Visible reflects page state rather than a hidden ancestor.
+                form.Show();
+                if (form.Visible == false) return 41;
                 form.Advance();
                 if (calls != 0 || form.CurrentPage != 0) return 20;
                 form.AcceptBox.Checked = true;
@@ -321,7 +324,11 @@ namespace LittleHeroesVillage.Setup
         }
         internal static bool Open()
         {
-            try { using (var browser = Process.Start(LaunchInfo())) { return browser != null; } }
+            try {
+                using (var identity = WindowsIdentity.GetCurrent())
+                    if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return false;
+                using (var browser = Process.Start(LaunchInfo())) { return true; }
+            }
             catch (Exception) { return false; }
         }
     }
