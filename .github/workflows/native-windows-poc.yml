@@ -30,6 +30,10 @@ jobs:
               throw 'Native PowerShell syntax validation failed'
             }
           }
+      - name: Validate private LAN policy before expensive provisioning
+        shell: pwsh
+        run: |
+          ./scripts/native/windows-lan-policy-regression.ps1
       - name: Compile service host before expensive provisioning
         shell: pwsh
         run: |
