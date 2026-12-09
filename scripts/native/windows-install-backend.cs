@@ -179,12 +179,41 @@ internal static class NativeInstall
             throw new IOException("Installed service did not become healthy; installation retained for recovery");
         }
     }
+    internal static Action<int> Progress;
+    private static StreamWriter journal;
+    private static int stage;
+    private static void Report(int next)
+    {
+        stage = next;
+        Console.WriteLine("INSTALL_STAGE " + next);
+        if (journal != null) { journal.WriteLine(DateTime.UtcNow.ToString("o") + " stage=" + next); journal.Flush(); }
+        if (Progress != null) Progress(next);
+    }
+    private static void OpenJournal(string program, string name)
+    {
+        string root = Path.Combine(program, name + "-installer-logs");
+        if (!Exists(root)) PrivateDirectory(root);
+        else {
+            PlainParents(root);
+            var acl = Directory.GetAccessControl(root);
+            if (!acl.AreAccessRulesProtected || !acl.GetOwner(typeof(SecurityIdentifier)).Equals(Admin))
+                throw new IOException("Unsafe installer diagnostic directory");
+            foreach (FileSystemAccessRule rule in acl.GetAccessRules(true,true,typeof(SecurityIdentifier)))
+                if (rule.AccessControlType != AccessControlType.Allow ||
+                    (!rule.IdentityReference.Equals(Admin) && !rule.IdentityReference.Equals(SystemSid)))
+                    throw new IOException("Unsafe installer diagnostic ACL");
+        }
+        string file = Path.Combine(root, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".log");
+        journal = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+    }
     private static int Main(string[] args) { return Execute(args); }
     internal static int Execute(string[] args)
     {
+        stage = 1;
         try
         {
             if (args.Length != 1 || args[0] != "--install-unsigned") return 2;
+            Report(1);
             if (!Elevated()) throw new IOException("Administrator approval required");
             // The CI build has a compile-time fixture name and ports. A release
             // build cannot choose arbitrary names, paths, hashes or commands.
@@ -200,11 +229,14 @@ internal static class NativeInstall
                 throw new IOException("Unsafe installation lock");
             using (var installLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
+            OpenJournal(program, name);
+            Report(2);
             string target = Path.Combine(program, name), data = Path.Combine(common, name);
             Fresh(name, target, data);
             foreach (var listener in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
                 if (listener.Port == InstallBuild.AppPort || listener.Port == InstallBuild.DbPort)
                     throw new IOException("Installation port occupied");
+            Report(3);
             string zip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "lhv-payload.zip");
             // Keep the same read handle for verification and extraction; deny
             // concurrent write/delete. Never execute from the source directory.
@@ -213,6 +245,7 @@ internal static class NativeInstall
                 if (!String.Equals(Hash(input), InstallBuild.Hash, StringComparison.Ordinal))
                     throw new IOException("Payload SHA-256 mismatch");
                 input.Position = 0;
+                Report(4);
                 string stage = Path.Combine(program, name + "-stage-" + Guid.NewGuid().ToString("N"));
                 PrivateDirectory(stage);
                 Extract(input, stage);
@@ -221,6 +254,7 @@ internal static class NativeInstall
                 Fresh(name, target, data);
                 Directory.Move(stage, target);
             }
+            Report(5);
             // Absolute system PowerShell path, fixed script in protected target.
             string shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             Run(shell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
@@ -228,10 +262,17 @@ internal static class NativeInstall
                 " -AppPort " + InstallBuild.AppPort + " -DbPort " + InstallBuild.DbPort +
                 " -AcknowledgeUnsigned", target, 240000);
             Console.WriteLine("PASS: pinned payload staged and native service registered");
-            if (InstallBuild.StartService) { StartHealthy(name); Console.WriteLine("PASS: installed native service HTTP readiness verified"); }
+            if (InstallBuild.StartService) { Report(6); StartHealthy(name); Console.WriteLine("PASS: installed native service HTTP readiness verified"); }
+            Report(7);
             return 0;
             }
         }
-        catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
+        catch (Exception e) {
+            int code = 10 + stage;
+            Console.Error.WriteLine("INSTALL_ERROR " + code + " " + e.Message);
+            if (journal != null) { try { journal.WriteLine(DateTime.UtcNow.ToString("o") + " error=" + code + " type=" + e.GetType().Name); journal.Flush(); } catch (IOException) {} }
+            return code;
+        }
+        finally { if (journal != null) { journal.Dispose(); journal = null; } }
     }
 }

@@ -24,7 +24,7 @@ namespace LittleHeroesVillage.Setup
                 return SelfTest();
 #if INTEGRATED
             if (args.Length == 1 && args[0] == "--install-unsigned")
-                return NativeInstall.Execute(args);
+                return InstallBuild.CiFixture ? NativeInstall.Execute(args) : ElevatedProgress.Run(args);
             if (args.Length == 1 && args[0] == "--integration-test")
                 return IntegrationTest();
 #endif
@@ -63,6 +63,8 @@ namespace LittleHeroesVillage.Setup
             if (Elevation.LaunchInfo().Verb != "runas" || !Elevation.LaunchInfo().UseShellExecute ||
                 Elevation.LaunchInfo().FileName != Application.ExecutablePath ||
                 Elevation.LaunchInfo().Arguments != "--install-unsigned") return 28;
+            for (int i=1;i<=7;i++) if (ElevatedProgress.StageText(i).Contains("unavailable")) return 29;
+            if (!Elevation.ResultText(13).Contains("LHV-13") || !Elevation.ResultText(16).Contains("PostgreSQL")) return 30;
             return 0;
         }
 #endif
@@ -207,6 +209,54 @@ namespace LittleHeroesVillage.Setup
     }
 
 #if INTEGRATED
+    internal sealed class ElevatedProgress : Form
+    {
+        private readonly Label status;
+        private readonly ProgressBar bar;
+        private bool finished;
+        private int result = 1;
+        private ElevatedProgress(string[] args)
+        {
+            Text = "Little Heroes Village - Installing (administrator)";
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(620, 230);
+            Font = new Font("Segoe UI", 11);
+            status = new Label { Dock = DockStyle.Fill, Padding = new Padding(20), Text = "Preparing installation..." };
+            bar = new ProgressBar { Dock = DockStyle.Bottom, Height = 28, Minimum = 0, Maximum = 7, Style = ProgressBarStyle.Marquee };
+            Controls.Add(status); Controls.Add(bar);
+            FormClosing += delegate(object sender, FormClosingEventArgs e) { if (!finished) e.Cancel = true; };
+            Shown += async delegate {
+                NativeInstall.Progress = delegate(int stage) {
+                    BeginInvoke(new Action(delegate { status.Text = StageText(stage); bar.Style = ProgressBarStyle.Blocks; bar.Value = Math.Max(0,stage-1); }));
+                };
+                try { result = await Task.Run(delegate { return NativeInstall.Execute(args); }); }
+                catch (Exception) { result = 1; }
+                finally { NativeInstall.Progress = null; }
+                finished = true;
+                if (result == 0) bar.Value = 7;
+                status.Text = Elevation.ResultText(result);
+                Close();
+            };
+        }
+        internal static string StageText(int stage)
+        {
+            switch(stage) {
+                case 1: return "Checking administrator permissions, system requirements and installation lock...";
+                case 2: return "Checking existing installation and network ports...";
+                case 3: return "Verifying installation payload integrity...";
+                case 4: return "Extracting verified application files into protected storage...";
+                case 5: return "Registering the dedicated Windows background service...";
+                case 6: return "Starting PostgreSQL and Little Heroes Village; waiting for application health...";
+                case 7: return "Installation operations completed.";
+                default: return "Installation status unavailable.";
+            }
+        }
+        internal static int Run(string[] args)
+        {
+            using (var form = new ElevatedProgress(args)) { Application.Run(form); return form.result; }
+        }
+    }
+
     internal static class Elevation
     {
         internal static ProcessStartInfo LaunchInfo()
@@ -231,6 +281,7 @@ namespace LittleHeroesVillage.Setup
         {
             if (code == 1223) return "Administrator approval cancelled. No installation was started.";
             if (code == 0) return "Installation completed and application health verified.";
+            if (code >= 11 && code <= 17) return "Installation failed (LHV-" + code + "). " + ElevatedProgress.StageText(code-10) + " Existing or partial data is retained. Administrator diagnostics: Program Files\\LhvNative-installer-logs.";
             return "Installation failed or could not be started. Existing or partial data is retained; check the service diagnostics before retrying.";
         }
     }
@@ -325,7 +376,7 @@ namespace LittleHeroesVillage.Setup
             if (!CanInstall()) { CurrentPage = 1; RenderPage(); return; }
             InstallBusy = true;
             RenderPage();
-            notice.Text = "Installation in progress. Administrator approval may be required.";
+            notice.Text = "Administrator approval may be required. Follow progress in the elevated installation window.";
             int code;
             try { code = await Task.Run(install); }
             catch (Exception) { code = 1; }

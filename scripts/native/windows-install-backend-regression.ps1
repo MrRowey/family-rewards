@@ -36,7 +36,7 @@ try {
     $changed = [byte[]]$original.Clone()
     $changed[0] = $changed[0] -bxor 1
     [IO.File]::WriteAllBytes($zip,$changed)
-    Invoke-Backend 1 'Payload SHA-256 mismatch'
+    Invoke-Backend 13 'Payload SHA-256 mismatch'
     if ((Test-Path $target) -or (Test-Path $data) -or (Get-Service $name -ErrorAction SilentlyContinue)) { throw 'Tampered payload created installation' }
     Write-Host 'PASS: modified payload rejected before installation'
     [IO.File]::WriteAllBytes($zip,$original)
@@ -44,7 +44,7 @@ try {
     $svc = Get-CimInstance Win32_Service -Filter "Name='$name'"
     if ($svc.StartName -ne "NT SERVICE\$name" -or $svc.State -ne 'Stopped') { throw 'Registered service state differs' }
     $before = (Get-FileHash -LiteralPath (Join-Path $target 'run.ps1')).Hash
-    Invoke-Backend 1 'Existing installation or data refused'
+    Invoke-Backend 12 'Existing installation or data refused'
     if ((Get-FileHash -LiteralPath (Join-Path $target 'run.ps1')).Hash -ne $before) { throw 'Existing installation changed' }
     Write-Host 'PASS: protected staging, dedicated SCM registration and existing installation refusal'
 } finally {
