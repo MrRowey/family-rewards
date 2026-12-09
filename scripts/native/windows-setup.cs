@@ -64,6 +64,8 @@ namespace LittleHeroesVillage.Setup
                 if (form.IsCompleted || form.CurrentPage != 2 || form.OpenButton.Visible) return 32;
                 form.CompleteInstallation(1);
                 if (form.IsCompleted || form.CurrentPage == 3 || form.OpenButton.Visible) return 33;
+                form.Advance(); // Failure returns to checks; recover to install overview before testing success.
+                if (form.CurrentPage != 2) return 38;
                 form.CompleteInstallation(0);
                 if (!form.IsCompleted || form.CurrentPage != 3 || !form.OpenButton.Visible ||
                     !form.OpenButton.Enabled || form.BackButton.Enabled || form.NextButton.Enabled || form.CanInstall()) return 34;
