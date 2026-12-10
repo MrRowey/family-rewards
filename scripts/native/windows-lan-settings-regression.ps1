@@ -86,6 +86,15 @@ try {
 if ((Get-FileHash -LiteralPath $file).Hash -ne $enabledHash) { throw 'ACL refusal changed saved settings' }
 [IO.File]::WriteAllText($file,'{"Version":1,"Requested":"true","Address":null,"PrefixLength":null,"InterfaceIndex":null}')
 Assert-Refused { & $settings -Name $Name -Action Status } 'Invalid LAN settings'
+foreach ($invalid in @(
+    '{"Version":"1","Requested":false,"Address":null,"PrefixLength":null,"InterfaceIndex":null}',
+    '{"Version":1,"Requested":true,"Address":"192.168.23.14","PrefixLength":"24","InterfaceIndex":42}',
+    '{"Version":1,"Requested":true,"Address":"192.168.23.14","PrefixLength":24.5,"InterfaceIndex":42}',
+    '{"Version":1,"Requested":true,"Address":"192.168.23.14","PrefixLength":24,"InterfaceIndex":2147483648}'
+)) {
+    [IO.File]::WriteAllText($file,$invalid)
+    Assert-Refused { & $settings -Name $Name -Action Status } 'Invalid '
+}
 Write-Host 'PASS: installed LAN preference rejects an untrusted ACL and malformed stored values'
 
 for ($transition=0; $transition -lt 2; $transition++) {

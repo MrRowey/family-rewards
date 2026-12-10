@@ -51,9 +51,15 @@ try {
         $saved = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
         $fields = @('Version','Requested','Address','PrefixLength','InterfaceIndex')
         $names = @($saved.PSObject.Properties.Name)
-        if ($names.Count -ne $fields.Count -or @($names | Where-Object { $_ -cnotin $fields }).Count -or $saved.Version -ne 1 -or $saved.Requested -isnot [bool]) { throw 'Invalid LAN settings' }
+        if ($names.Count -ne $fields.Count -or @($names | Where-Object { $_ -cnotin $fields }).Count -or
+            ($saved.Version -isnot [int] -and $saved.Version -isnot [long]) -or $saved.Version -ne 1 -or
+            $saved.Requested -isnot [bool]) { throw 'Invalid LAN settings' }
         if ($saved.Requested) {
-            if ($saved.Address -isnot [string] -or $saved.PrefixLength -isnot [int] -or $saved.InterfaceIndex -isnot [int] -or $saved.InterfaceIndex -le 0) { throw 'Invalid saved network scope' }
+            if ($saved.Address -isnot [string] -or
+                ($saved.PrefixLength -isnot [int] -and $saved.PrefixLength -isnot [long]) -or
+                $saved.PrefixLength -lt 8 -or $saved.PrefixLength -gt 30 -or
+                ($saved.InterfaceIndex -isnot [int] -and $saved.InterfaceIndex -isnot [long]) -or
+                $saved.InterfaceIndex -le 0 -or $saved.InterfaceIndex -gt [int]::MaxValue) { throw 'Invalid saved network scope' }
             $null = Get-LhvLanScope -Address $saved.Address -PrefixLength $saved.PrefixLength -NetworkCategory Private
         } elseif ($null -ne $saved.Address -or $null -ne $saved.PrefixLength -or $null -ne $saved.InterfaceIndex) { throw 'Invalid disabled network scope' }
         $saved | Add-Member -NotePropertyName Effective -NotePropertyValue $false
