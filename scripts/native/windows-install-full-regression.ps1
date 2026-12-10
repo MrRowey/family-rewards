@@ -37,6 +37,7 @@ try {
     if ($svc.StartName -ne "NT SERVICE\$name" -or $svc.State -ne 'Running' -or $svc.StartMode -ne 'Auto') { throw 'Installed service state differs' }
     if ((Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 5).StatusCode -ne 200) { throw 'Installed health failed' }
     if (!(Get-NetTCPConnection -LocalPort 55447 -State Listen -ErrorAction SilentlyContinue)) { throw 'Installed database listener missing' }
+    & (Join-Path $PSScriptRoot 'windows-lan-settings-regression.ps1') -Name $name
     # Exercise the same HTTP contract used by the six-stage web wizard.
     # Only this CI-only, freshly installed fixture and fixed loopback port are used.
     $base = 'http://127.0.0.1:33317'

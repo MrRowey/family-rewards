@@ -84,7 +84,7 @@ try {
         & icacls.exe $tmp /setowner '*S-1-5-32-544' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Cannot secure LAN settings owner' }
         Assert-Protected $tmp $false
-        if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,$null) } else { [IO.File]::Move($tmp,$file) }
+        if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,[NullString]::Value) } else { [IO.File]::Move($tmp,$file) }
     } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
     Assert-Protected $file $false
     $result = [pscustomobject]$next
