@@ -34,7 +34,7 @@ $root = $PSScriptRoot
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory).TrimEnd('\','/')
 if ($DataDirectory -match '^[A-Za-z]:$' -or !$DataDirectory) { throw 'Data directory must not be a drive root' }
 if ($DataDirectory.TrimEnd('\','/').Equals($root.TrimEnd('\','/'),[StringComparison]::OrdinalIgnoreCase) -or $DataDirectory.StartsWith($root + [IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Data must be outside package' }
-$node = "$root/runtime/node.exe"
+$node = Join-Path $root 'runtime\node.exe'
 $bin = "$root/postgres/bin"
 function Invoke-Checked([string]$Exe,[string[]]$Arguments) {
     & $Exe @Arguments
@@ -63,7 +63,7 @@ function Assert-ServicePathAcl([string]$Path,[switch]$ReadOnlyService) {
     $acl = Get-Acl -LiteralPath $Path
     $trusted = @($identity.User.Value,'S-1-5-18','S-1-5-32-544')
     $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
-    if ($owner -notin $trusted) { throw 'Unexpected installation filesystem owner' }
+    if ($owner -notin $trusted -or ($ReadOnlyService -and $owner -eq $identity.User.Value)) { throw 'Unexpected installation filesystem owner' }
     $rules = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
     $serviceGrant = $false
     $writeMask = [Security.AccessControl.FileSystemRights]::WriteData -bor [Security.AccessControl.FileSystemRights]::AppendData -bor [Security.AccessControl.FileSystemRights]::WriteAttributes -bor [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [Security.AccessControl.FileSystemRights]::Delete -bor [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [Security.AccessControl.FileSystemRights]::ChangePermissions -bor [Security.AccessControl.FileSystemRights]::TakeOwnership
@@ -334,6 +334,7 @@ $appJob = $null
 $ownedPid = $null
 $started = $false
 $app = $null
+$lanRelay = $null
 $previousEnv = @{}
 foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT','JITI_FS_CACHE','JITI_CACHE_DIR','LHV_NATIVE_SETUP_LOCAL_ONLY')) {
     $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
@@ -382,10 +383,25 @@ try {
     if (!$healthy) { throw 'Health check failed' }
     Write-Host "Healthy at http://127.0.0.1:$AppPort"
     if ($stopSignal) {
+        try {
+            foreach ($leaf in @('lan-policy.ps1','lan-firewall.ps1','lan-runtime.ps1','windows-lan-entry.mjs','windows-lan-proxy.mjs','runtime\node.exe')) {
+                $protectedPath = Join-Path $root $leaf
+                Assert-PlainPath $protectedPath -File
+                Assert-ServicePathAcl $protectedPath -ReadOnlyService
+            }
+            . (Join-Path $root 'lan-policy.ps1')
+            . (Join-Path $root 'lan-firewall.ps1')
+            . (Join-Path $root 'lan-runtime.ps1')
+            $lanRelay = [pscustomobject]@{ Process=$null; ScopeKey=$null; NextPoll=[DateTime]::MinValue; Suspended=$false }
+            Write-Host 'LAN relay policy monitor ready.'
+        } catch {
+            Write-Host 'LAN relay unavailable. The application remains on loopback.'
+        }
         $misses = 0
         while (!(Test-ServiceStop)) {
             if ($app.WaitForExit(1000)) { throw 'Service application exited unexpectedly' }
             if (Test-ServiceStop) { break }
+            if ($lanRelay) { Update-LhvLanRelay $lanRelay $serviceName $root $node $AppPort $appJob }
             # Recover a failed database even if Node is still alive.
             if ((Get-DatabaseStatus) -ne 0) { throw 'Service database exited unexpectedly' }
             try {
@@ -403,7 +419,11 @@ try {
 } finally {
     try {
         try {
-            if ($appJob) { $appJob.Dispose() }
+            try {
+                if ($lanRelay) { Stop-LhvLanRelay $lanRelay }
+            } finally {
+                if ($appJob) { $appJob.Dispose() }
+            }
         } finally {
             # Also handles an app that started but could not be assigned.
             if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }

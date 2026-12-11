@@ -50,38 +50,35 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot secure LAN settings lock' }
     if ($Action -ne 'Enable' -and ($Address -or $AcknowledgePrivateHttp)) { throw 'Address and acknowledgement apply only to Enable' }
     if ($Action -eq 'Status') {
-        if (!(Test-Path -LiteralPath $file)) { return [pscustomobject]@{ Version=1; Requested=$false; Address=$null; PrefixLength=$null; InterfaceIndex=$null; Effective=$false } }
-        if ((Get-Item -LiteralPath $file).Length -gt 4096) { throw 'LAN settings exceed size limit' }
-        $saved = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-        $fields = @('Version','Requested','Address','PrefixLength','InterfaceIndex')
-        $names = @($saved.PSObject.Properties.Name)
-        if ($names.Count -ne $fields.Count -or @($names | Where-Object { $_ -cnotin $fields }).Count -or
-            ($saved.Version -isnot [int] -and $saved.Version -isnot [long]) -or $saved.Version -ne 1 -or
-            $saved.Requested -isnot [bool]) { throw 'Invalid LAN settings' }
-        if ($saved.Requested) {
-            if ($saved.Address -isnot [string] -or
-                ($saved.PrefixLength -isnot [int] -and $saved.PrefixLength -isnot [long]) -or
-                $saved.PrefixLength -lt 8 -or $saved.PrefixLength -gt 30 -or
-                ($saved.InterfaceIndex -isnot [int] -and $saved.InterfaceIndex -isnot [long]) -or
-                $saved.InterfaceIndex -le 0 -or $saved.InterfaceIndex -gt [int]::MaxValue) { throw 'Invalid saved network scope' }
-            $null = Get-LhvLanScope -Address $saved.Address -PrefixLength $saved.PrefixLength -NetworkCategory Private
-        } elseif ($null -ne $saved.Address -or $null -ne $saved.PrefixLength -or $null -ne $saved.InterfaceIndex) { throw 'Invalid disabled network scope' }
-        $saved | Add-Member -NotePropertyName Effective -NotePropertyValue $false
+        $saved = Read-LhvLanPreference $file
+        $effective = $false
+        if ($saved.Requested -and $service.State -eq 'Running') {
+            try {
+                $scope = Get-LhvSavedLanScope $saved
+                $program = Join-Path $root 'runtime\node.exe'
+                $listener = @(Get-NetTCPConnection -LocalAddress $scope.Address -LocalPort $appPort -State Listen -ErrorAction Stop)
+                if ($listener.Count -eq 1) {
+                    $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener[0].OwningProcess)"
+                    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ParentProcessId)"
+                    if ($process.ExecutablePath -eq $program -and $process.CommandLine -match '\swindows-lan-entry\.mjs$' -and
+                        $parent.ParentProcessId -eq $service.ProcessId) {
+                        Assert-LhvLanFirewall $Name $scope $scope.InterfaceAlias $program $appPort
+                        $effective = $true
+                    }
+                }
+            } catch { $effective = $false }
+        }
+        $saved | Add-Member -NotePropertyName Effective -NotePropertyValue $effective
         return $saved
     }
     $next = [ordered]@{Version=1;Requested=$false;Address=$null;PrefixLength=$null;InterfaceIndex=$null}
     if ($Action -eq 'Enable') {
         if (!$AcknowledgePrivateHttp -or !$Address) { throw 'Explicit private-network HTTP acknowledgement and address required' }
-        $assignedAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction Stop | Where-Object { $_.AddressState -eq 'Preferred' -and !$_.SkipAsSource })
-        if ($assignedAddresses.Count -ne 1) { throw 'Select one assigned, preferred IPv4 address' }
-        $ip = $assignedAddresses[0]
-        $profiles = @(Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction Stop)
-        if ($profiles.Count -ne 1) { throw 'Exactly one network profile required' }
-        $scope = Get-LhvLanScope -Address $Address -PrefixLength $ip.PrefixLength -NetworkCategory ([string]$profiles[0].NetworkCategory)
+        $scope = Get-LhvAssignedLanScope $Address
         $next.Requested = $true
         $next.Address = $scope.Address
         $next.PrefixLength = [int]$scope.PrefixLength
-        $next.InterfaceIndex = [int]$ip.InterfaceIndex
+        $next.InterfaceIndex = $scope.InterfaceIndex
     }
     $tmp = Join-Path $root ('lan-settings-' + [Guid]::NewGuid().ToString('N') + '.tmp')
     $firewallUpdated = $false
@@ -98,7 +95,7 @@ try {
         if ($Action -eq 'Enable') {
             $program = Join-Path $root 'runtime\node.exe'
             Assert-Protected $program $false
-            Set-LhvLanFirewall $Name $scope $ip.InterfaceAlias $program $appPort
+            Set-LhvLanFirewall $Name $scope $scope.InterfaceAlias $program $appPort
             $firewallUpdated = $true
         }
         if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,[NullString]::Value) } else { [IO.File]::Move($tmp,$file) }

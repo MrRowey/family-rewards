@@ -34,7 +34,8 @@ Copy-Item 'scripts/native/windows-run.ps1' "$Output/run.ps1"
 Copy-Item 'scripts/native/windows-lan-policy.ps1' "$Output/lan-policy.ps1"
 Copy-Item 'scripts/native/windows-lan-settings.ps1' "$Output/lan-settings.ps1"
 Copy-Item 'scripts/native/windows-lan-firewall.ps1' "$Output/lan-firewall.ps1"
-Copy-Item 'scripts/native/windows-lan-proxy.mjs' "$Output/lan-proxy.mjs"
+Copy-Item 'scripts/native/windows-lan-runtime.ps1' "$Output/lan-runtime.ps1"
+Copy-Item 'scripts/native/windows-lan-proxy.mjs','scripts/native/windows-lan-entry.mjs' -Destination $Output
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (!(Test-Path -LiteralPath $csc)) { throw 'Installed .NET Framework compiler required' }
 $source = Join-Path $PSScriptRoot 'windows-service-host.cs'

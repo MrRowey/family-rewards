@@ -23,3 +23,54 @@ function Get-LhvLanScope {
     if ($Address -eq $networkAddress -or $Address -eq $broadcastAddress) { throw 'Usable host address required' }
     [pscustomobject]@{ Address=$Address; RemoteSubnet="$networkAddress/$PrefixLength"; PrefixLength=$PrefixLength; Profile='Private' }
 }
+
+function Read-LhvLanPreference([string]$Path) {
+    if (!(Test-Path -LiteralPath $Path)) {
+        return [pscustomobject]@{ Version=1; Requested=$false; Address=$null; PrefixLength=$null; InterfaceIndex=$null }
+    }
+    $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    $stream = [IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,$share)
+    try {
+        if ($stream.Length -gt 4096) { throw 'LAN settings exceed size limit' }
+        $reader = [IO.StreamReader]::new($stream,[Text.UTF8Encoding]::new($false,$true))
+        try { $json = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
+    if (!$json.TrimStart().StartsWith('{')) { throw 'Invalid LAN settings' }
+    $saved = $json | ConvertFrom-Json
+    $fields = @('Version','Requested','Address','PrefixLength','InterfaceIndex')
+    $names = @($saved.PSObject.Properties.Name)
+    if ($names.Count -ne $fields.Count -or @($names | Where-Object { $_ -cnotin $fields }).Count -or
+        ($saved.Version -isnot [int] -and $saved.Version -isnot [long]) -or $saved.Version -ne 1 -or
+        $saved.Requested -isnot [bool]) { throw 'Invalid LAN settings' }
+    if ($saved.Requested) {
+        if ($saved.Address -isnot [string] -or
+            ($saved.PrefixLength -isnot [int] -and $saved.PrefixLength -isnot [long]) -or
+            $saved.PrefixLength -lt 8 -or $saved.PrefixLength -gt 30 -or
+            ($saved.InterfaceIndex -isnot [int] -and $saved.InterfaceIndex -isnot [long]) -or
+            $saved.InterfaceIndex -le 0 -or $saved.InterfaceIndex -gt [int]::MaxValue) { throw 'Invalid saved network scope' }
+        $null = Get-LhvLanScope -Address $saved.Address -PrefixLength $saved.PrefixLength -NetworkCategory Private
+    } elseif ($null -ne $saved.Address -or $null -ne $saved.PrefixLength -or $null -ne $saved.InterfaceIndex) {
+        throw 'Invalid disabled network scope'
+    }
+    return $saved
+}
+
+function Get-LhvAssignedLanScope([string]$Address) {
+    $assignedAddresses = @(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction Stop | Where-Object { $_.AddressState -eq 'Preferred' -and !$_.SkipAsSource })
+    if ($assignedAddresses.Count -ne 1) { throw 'Select one assigned, preferred IPv4 address' }
+    $ip = $assignedAddresses[0]
+    $profiles = @(Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction Stop)
+    if ($profiles.Count -ne 1) { throw 'Exactly one network profile required' }
+    $scope = Get-LhvLanScope -Address $Address -PrefixLength $ip.PrefixLength -NetworkCategory ([string]$profiles[0].NetworkCategory)
+    $scope | Add-Member -NotePropertyMembers @{ InterfaceAlias=[string]$ip.InterfaceAlias; InterfaceIndex=[int]$ip.InterfaceIndex }
+    return $scope
+}
+
+function Get-LhvSavedLanScope($Preference) {
+    if (!$Preference.Requested) { return }
+    $scope = Get-LhvAssignedLanScope $Preference.Address
+    if ($scope.InterfaceIndex -ne $Preference.InterfaceIndex -or $scope.PrefixLength -ne $Preference.PrefixLength) {
+        throw 'Selected network interface or subnet has changed'
+    }
+    return $scope
+}

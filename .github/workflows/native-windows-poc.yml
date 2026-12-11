@@ -40,6 +40,10 @@ jobs:
           node --test scripts/native/windows-lan-proxy.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host 'PASS: scoped IPv4 peer policy and real HTTP relay to loopback verified'
+          ./scripts/native/windows-lan-runtime-regression.ps1
+          node --test scripts/native/windows-lan-entry.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'PASS: LAN relay socket closes when its controlling pipe closes or its lease expires'
       - name: Compile service host before expensive provisioning
         shell: pwsh
         run: |

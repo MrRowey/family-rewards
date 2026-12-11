@@ -56,7 +56,7 @@ try {
     # Root ownership must be a trusted administrator group, not an individual installer.
     Checked 'icacls.exe' @($expected,'/setowner','*S-1-5-32-544')
     Checked 'icacls.exe' @($serviceDataRoot,'/setowner','*S-1-5-32-544')
-    foreach ($relative in @('lan-policy.ps1','lan-firewall.ps1','runtime\node.exe')) {
+    foreach ($relative in @('lan-policy.ps1','lan-firewall.ps1','lan-runtime.ps1','windows-lan-entry.mjs','windows-lan-proxy.mjs','runtime\node.exe')) {
         $path = Join-Path $expected $relative
         if (Test-Path -LiteralPath $path) { Checked 'icacls.exe' @($path,'/setowner','*S-1-5-32-544') }
     }

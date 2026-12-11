@@ -37,6 +37,14 @@ try {
     if ($svc.StartName -ne "NT SERVICE\$name" -or $svc.State -ne 'Running' -or $svc.StartMode -ne 'Auto') { throw 'Installed service state differs' }
     if ((Invoke-WebRequest 'http://127.0.0.1:33317/api/health' -TimeoutSec 5).StatusCode -ne 200) { throw 'Installed health failed' }
     if (!(Get-NetTCPConnection -LocalPort 55447 -State Listen -ErrorAction SilentlyContinue)) { throw 'Installed database listener missing' }
+    $serviceLog = Join-Path $data 'service.log'
+    $monitorDeadline = [DateTime]::UtcNow.AddSeconds(10)
+    do {
+        $monitorReady = Select-String -LiteralPath $serviceLog -SimpleMatch 'LAN relay policy monitor ready.' -Quiet
+        if (!$monitorReady) { Start-Sleep -Milliseconds 200 }
+    } while (!$monitorReady -and [DateTime]::UtcNow -lt $monitorDeadline)
+    if (!$monitorReady) { throw 'Installed service did not load the protected LAN runtime' }
+    Write-Host 'PASS: actual installed service loads the protected LAN policy monitor while fresh listeners stay on loopback'
     & (Join-Path $PSScriptRoot 'windows-lan-settings-regression.ps1') -Name $name
     # Exercise the same HTTP contract used by the six-stage web wizard.
     # Only this CI-only, freshly installed fixture and fixed loopback port are used.
@@ -48,7 +56,7 @@ try {
     if ($homeResponse.StatusCode -ne 200 -or $wizard.StatusCode -ne 200 -or $wizard.Content -notmatch 'Little Heroes Village') { throw 'Existing web onboarding page unavailable' }
     Write-Host 'PASS: fresh native configuration and existing web setup page available'
     $proxyTest = Join-Path $PSScriptRoot 'windows-lan-proxy-installed-regression.mjs'
-    $proxyModule = Join-Path $target 'lan-proxy.mjs'
+    $proxyModule = Join-Path $target 'windows-lan-proxy.mjs'
     $installedNode = Join-Path $target 'runtime/node.exe'
     & $installedNode $proxyTest $proxyModule 33317 fresh
     if ($LASTEXITCODE -ne 0) { throw 'Fresh installed HTTP relay regression failed' }

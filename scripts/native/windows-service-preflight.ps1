@@ -40,6 +40,16 @@ try {
     if ([IO.File]::ReadAllText($probe) -ne 'service data write') { throw 'Service data write/read failed' }
     [IO.File]::Delete($probe)
     Write-Host 'PREFLIGHT_PRIVILEGE_PASS'
+    $null = Get-NetIPAddress -AddressFamily IPv4
+    $null = Get-NetConnectionProfile
+    $null = Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private,Public,Domain
+    $rule = Get-NetFirewallRule -PolicyStore ActiveStore | Select-Object -First 1
+    if (!$rule) { throw 'The service token could not read an active firewall rule' }
+    $null = $rule | Get-NetFirewallAddressFilter
+    $null = $rule | Get-NetFirewallPortFilter
+    $null = $rule | Get-NetFirewallApplicationFilter
+    $null = $rule | Get-NetFirewallInterfaceFilter
+    Write-Host 'PREFLIGHT_LAN_READ_PASS'
     Write-Host 'PREFLIGHT_READY'
     if (!$event.WaitOne(90000)) { throw 'Preflight stop not received' }
     Write-Host 'PREFLIGHT_STOP'
@@ -58,6 +68,7 @@ try {
     Stop-Service -Name $name
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_STOP' -Quiet)) { throw 'SCM preflight worker failed to stop' }
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_PRIVILEGE_PASS' -Quiet)) { throw 'Actual service token privilege probe missing' }
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'PREFLIGHT_LAN_READ_PASS' -Quiet)) { throw 'Actual service token LAN policy read probe missing' }
     # Exercise actual SCM start/stop repeatedly, including a prompt stop
     # before the worker reports readiness. Every clean stop must join and drain.
     for ($i=0; $i -lt 5; $i++) {
@@ -70,6 +81,7 @@ try {
     }
     Write-Host 'PASS: repeated actual SCM shutdown joins monitor and drains launcher streams'
     Write-Host 'PASS: actual service identity denied package write and creation, permitted private data write'
+    Write-Host 'PASS: dedicated SCM service token reads IPv4, network profile and active firewall filter state'
     Write-Host 'PASS: native SCM virtual account registration, PowerShell execution, actual identity and stop signal preflight'
 } finally {
     if (Test-Path (Join-Path $root 'service.log')) { Get-Content (Join-Path $root 'service.log') -Tail 40 }
