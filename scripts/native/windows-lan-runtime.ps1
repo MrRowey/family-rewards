@@ -22,7 +22,9 @@ function Start-LhvLanRelay($Scope,[string]$InstallRoot,[string]$Program,[int]$Po
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardInput = $true
-    foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR')) { $info.EnvironmentVariables.Remove($name) }
+    foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NODE_USE_ENV_PROXY','NODE_OPTIONS')) {
+        $info.EnvironmentVariables.Remove($name)
+    }
     $process = [Diagnostics.Process]::Start($info)
     try {
         # The worker cannot listen before the pipe supplies a scope. Assign

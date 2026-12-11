@@ -64,6 +64,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-service-preflight.ps1 -HostExecutable "$env:RUNNER_TEMP/LhvService-compile-check.exe"
+      - name: Prepare an isolated IPv4 LAN interface
+        shell: pwsh
+        run: ./scripts/native/windows-lan-fixture-network.ps1 -Action Prepare
       - name: Install and build
         shell: pwsh
         env:
@@ -89,6 +92,10 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-install-full-regression.ps1 -Bundle "$env:RUNNER_TEMP/lhv-native"
+      - name: Remove the isolated LAN interface
+        if: always()
+        shell: pwsh
+        run: ./scripts/native/windows-lan-fixture-network.ps1 -Action Remove
       - name: Launcher locking and incomplete-state regression tests
         shell: pwsh
         run: |

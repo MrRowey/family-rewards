@@ -132,6 +132,8 @@ try {
     Write-Host 'PASS: onboarded family, original identifiers, PIN, chores and rewards persist after actual SCM restart'
     & $installedNode $proxyTest $proxyModule 33317 configured
     if ($LASTEXITCODE -ne 0) { throw 'Installed HTTP relay regression failed' }
+    & (Join-Path $PSScriptRoot 'windows-lan-consolidated-regression.ps1') -Name $name
+    if ((Read-OnboardedFamily) -ne $before) { throw 'LAN regression changed family identifiers' }
     Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
 } finally {
     if (Get-Service $name -ErrorAction SilentlyContinue) {
