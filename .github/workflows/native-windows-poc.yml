@@ -34,6 +34,12 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/native/windows-lan-policy-regression.ps1
+      - name: Verify scoped HTTP listener before expensive provisioning
+        shell: pwsh
+        run: |
+          node --test scripts/native/windows-lan-proxy.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'PASS: scoped IPv4 peer policy and real HTTP relay to loopback verified'
       - name: Compile service host before expensive provisioning
         shell: pwsh
         run: |
