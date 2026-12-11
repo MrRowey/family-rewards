@@ -118,8 +118,19 @@ Write-Host 'PASS: explicit native recovery restores both parked roots after a si
 function Read-FixtureDataHashes([string]$SnapshotName) {
     $dest = Join-Path $testRoot $SnapshotName
     $source = Join-Path $data 'data'
-    & robocopy.exe $source $dest /B /E /COPY:DAT /DCOPY:DAT /SL /SJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -gt 1) { throw "Could not read synthetic private data in backup mode ($LASTEXITCODE)" }
+    # Robocopy returns 1 when it successfully copies files. Read its own exit
+    # code without leaking it through LASTEXITCODE to the Actions step wrapper.
+    $info = [Diagnostics.ProcessStartInfo]::new((Join-Path $env:WINDIR 'System32\robocopy.exe'))
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    foreach ($argument in @($source,$dest,'/B','/E','/COPY:DAT','/DCOPY:DAT','/SL','/SJ','/R:0','/W:0','/NFL','/NDL','/NJH','/NJS','/NP')) {
+        $info.ArgumentList.Add($argument)
+    }
+    $copy = [Diagnostics.Process]::Start($info)
+    try {
+        if (!$copy.WaitForExit(60000)) { $copy.Kill(); throw 'Synthetic data hash snapshot timed out' }
+        if ($copy.ExitCode -notin @(0,1)) { throw "Could not read synthetic private data in backup mode ($($copy.ExitCode))" }
+    } finally { $copy.Dispose() }
     $files = @(Get-ChildItem -LiteralPath $dest -File -Recurse -Force)
     if (!$files.Count -or !(Test-Path -LiteralPath (Join-Path $dest 'poc-config.json')) -or
         !(Test-Path -LiteralPath (Join-Path $dest 'database/PG_VERSION'))) { throw 'Synthetic database, credential or upload snapshot is missing' }
