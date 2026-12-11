@@ -110,6 +110,14 @@ internal static partial class NativeInstall
     private static void Run(string exe, string args, string cwd, int timeout)
     {
         var info = new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = cwd };
+        if (String.Equals(Path.GetFileName(exe), "powershell.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            // A caller running PowerShell 7 may otherwise leak Core-only or
+            // user-installed modules into the elevated Windows PowerShell child.
+            string shellHome = Path.GetDirectoryName(exe);
+            info.EnvironmentVariables["PSModulePath"] = Path.Combine(shellHome, "Modules");
+            info.EnvironmentVariables["PATH"] = Environment.SystemDirectory + ";" + shellHome;
+        }
         using (var proc = Process.Start(info))
         {
             if (!proc.WaitForExit(timeout)) { proc.Kill(); proc.WaitForExit(); throw new IOException("Installer subprocess timed out"); }

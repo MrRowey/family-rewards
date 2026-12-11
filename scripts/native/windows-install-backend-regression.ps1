@@ -10,6 +10,13 @@ New-Item -ItemType Directory -Path $work | Out-Null
 $payload = New-Item -ItemType Directory -Path (Join-Path $work 'payload')
 Copy-Item -LiteralPath $HostExecutable -Destination (Join-Path $payload.FullName 'LhvService.exe')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-service-install.ps1') -Destination (Join-Path $payload.FullName 'install-service.ps1')
+@'
+
+# Exercise the inbox modules through the installer child process before provisioning.
+$null = Get-Acl -LiteralPath $PSScriptRoot
+$null = Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private
+Write-Host 'PASS: trusted elevated Windows PowerShell child resolves inbox security and firewall modules'
+'@ | Add-Content -LiteralPath (Join-Path $payload.FullName 'install-service.ps1')
 # Actual SCM registration; no worker startup in this initial increment.
 Set-Content -LiteralPath (Join-Path $payload.FullName 'run.ps1') -Value 'throw "CI fixture must not start"'
 $zip = Join-Path $work 'lhv-payload.zip'
