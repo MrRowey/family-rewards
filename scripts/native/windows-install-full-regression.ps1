@@ -47,6 +47,11 @@ try {
     $wizard = Invoke-WebRequest "$base/setup" -TimeoutSec 10
     if ($homeResponse.StatusCode -ne 200 -or $wizard.StatusCode -ne 200 -or $wizard.Content -notmatch 'Little Heroes Village') { throw 'Existing web onboarding page unavailable' }
     Write-Host 'PASS: fresh native configuration and existing web setup page available'
+    $proxyTest = Join-Path $PSScriptRoot 'windows-lan-proxy-installed-regression.mjs'
+    $proxyModule = Join-Path $target 'lan-proxy.mjs'
+    $installedNode = Join-Path $target 'runtime/node.exe'
+    & $installedNode $proxyTest $proxyModule 33317 fresh
+    if ($LASTEXITCODE -ne 0) { throw 'Fresh installed HTTP relay regression failed' }
     $pin = '864275'
     $payload = @{
         acknowledged = $true
@@ -56,6 +61,12 @@ try {
         rewards = @(1..4 | ForEach-Object { @{title="CI Reward $_";starCost=($_ * 5);monthlyStock=$_} })
     }
     $json = $payload | ConvertTo-Json -Depth 8 -Compress
+    foreach ($headers in @(@{'X-Lhv-Native-Lan'='1'},@{'Origin'='http://fixture.invalid'})) {
+        $refused = Invoke-WebRequest "$base/api/setup" -Method Post -Headers $headers -ContentType 'application/json' -Body $json -SkipHttpErrorCheck -TimeoutSec 20
+        if ($refused.StatusCode -ne 403 -or $refused.Content -notlike '*on the Windows host*') { throw 'Native setup route accepted a remote request' }
+    }
+    if ((Invoke-RestMethod "$base/api/config" -TimeoutSec 5).isConfigured) { throw 'Refused native request configured the family' }
+    Write-Host 'PASS: native setup route refuses relay-origin and foreign-origin submissions without configuring the family'
     $invalid = Invoke-WebRequest "$base/api/setup" -Method Post -ContentType 'application/json' -Body '{}' -SkipHttpErrorCheck -TimeoutSec 20
     if ($invalid.StatusCode -ne 400 -or (Invoke-RestMethod "$base/api/config" -TimeoutSec 10).isConfigured -ne $false) { throw 'Invalid setup changed fresh configuration' }
     # Start both requests before awaiting either: exactly one must commit.
@@ -111,8 +122,7 @@ try {
     $again = Invoke-WebRequest "$base/api/setup" -Method Post -ContentType 'application/json' -Body $json -SkipHttpErrorCheck -TimeoutSec 20
     if ($again.StatusCode -ne 403 -or (Read-OnboardedFamily) -ne $before) { throw 'Restarted family setup protection failed' }
     Write-Host 'PASS: onboarded family, original identifiers, PIN, chores and rewards persist after actual SCM restart'
-    $proxyTest = Join-Path $PSScriptRoot 'windows-lan-proxy-installed-regression.mjs'
-    & (Join-Path $target 'runtime/node.exe') $proxyTest (Join-Path $target 'lan-proxy.mjs') 33317
+    & $installedNode $proxyTest $proxyModule 33317 configured
     if ($LASTEXITCODE -ne 0) { throw 'Installed HTTP relay regression failed' }
     Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
 } finally {

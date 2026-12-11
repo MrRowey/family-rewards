@@ -38,6 +38,21 @@ function endToEndHeaders(headers) {
   return result;
 }
 
+async function familyIsConfigured(appPort, signal) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${appPort}/api/config`, {
+      redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return false;
+    }
+    return (await response.json())?.isConfigured === true;
+  } catch {
+    return false;
+  }
+}
+
 // The caller owns Windows profile and interface validation. The application and
 // database keep their loopback bindings independently of this HTTP listener.
 export function startLanProxy({ address, prefixLength, listenPort, appPort }) {
@@ -46,7 +61,7 @@ export function startLanProxy({ address, prefixLength, listenPort, appPort }) {
     throw new Error('Valid HTTP ports are required');
   }
   const scope = createLanScope(address, prefixLength);
-  const server = createServer({ headersTimeout: 15_000, requestTimeout: 120_000 }, (incoming, outgoing) => {
+  const server = createServer({ headersTimeout: 15_000, requestTimeout: 120_000 }, async (incoming, outgoing) => {
     const { socket, url } = incoming;
     const authority = `${address}:${socket.localPort}`;
     if (socket.localAddress !== address || !scope.allowsPeer(socket.remoteAddress) ||
@@ -54,6 +69,19 @@ export function startLanProxy({ address, prefixLength, listenPort, appPort }) {
       outgoing.writeHead(403, { Connection: 'close' }).end();
       return;
     }
+
+    const relay = new AbortController();
+    outgoing.once('close', () => relay.abort());
+    incoming.once('error', () => relay.abort());
+    const pathname = new URL(url, 'http://127.0.0.1').pathname;
+    if (/^\/(?:api\/)?setup(?:\/|$)/i.test(pathname) || !(await familyIsConfigured(appPort, relay.signal))) {
+      if (!relay.signal.aborted) {
+        outgoing.writeHead(403, { Connection: 'close', 'Content-Type': 'text/plain; charset=utf-8' });
+        outgoing.end('Complete family setup on the Windows host before using LAN access.');
+      }
+      return;
+    }
+    if (relay.signal.aborted) return;
 
     const headers = endToEndHeaders(incoming.headers);
     for (const name of Object.keys(headers)) {
@@ -63,22 +91,22 @@ export function startLanProxy({ address, prefixLength, listenPort, appPort }) {
     headers['x-forwarded-for'] = socket.remoteAddress;
     headers['x-forwarded-host'] = authority;
     headers['x-forwarded-proto'] = 'http';
+    headers['x-lhv-native-lan'] = '1';
 
     const upstream = request({
       hostname: '127.0.0.1', port: appPort, path: url, method: incoming.method, headers,
-      timeout: 120_000,
+      timeout: 120_000, signal: relay.signal,
     }, (response) => {
       outgoing.writeHead(response.statusCode, endToEndHeaders(response.headers));
       response.on('error', () => outgoing.destroy());
       response.pipe(outgoing);
     });
     upstream.on('error', () => {
+      if (outgoing.destroyed) return;
       if (outgoing.headersSent) outgoing.destroy();
       else outgoing.writeHead(502, { Connection: 'close' }).end();
     });
     upstream.on('timeout', () => upstream.destroy());
-    incoming.on('error', () => upstream.destroy());
-    outgoing.on('close', () => upstream.destroy());
     incoming.pipe(upstream);
   });
   server.on('connection', (socket) => {

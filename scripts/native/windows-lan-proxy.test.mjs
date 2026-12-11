@@ -17,7 +17,12 @@ test('IPv4 peer scope admits usable addresses in the selected subnet', () => {
 
 test('selected IPv4 listener relays HTTP only to the existing loopback application', async (t) => {
   let requests = 0;
+  let config = { isConfigured: false };
   const application = createServer(async (incoming, outgoing) => {
+    if (incoming.url === '/api/config') {
+      outgoing.end(JSON.stringify(config));
+      return;
+    }
     requests++;
     const chunks = [];
     for await (const chunk of incoming) chunks.push(chunk);
@@ -46,6 +51,12 @@ test('selected IPv4 listener relays HTTP only to the existing loopback applicati
       req.end('fixture-content');
     });
   }
+  assert.equal((await send('/fixture')).status, 403);
+  config = { isConfigured: 'true' };
+  assert.equal((await send('/fixture')).status, 403);
+  assert.equal(requests, 0);
+  config = { isConfigured: true };
+
   const result = await send('/fixture?mode=upload', {
     Connection: 'close, x-discard', 'X-Discard': 'connection-specific',
     Forwarded: 'for=synthetic', 'X-Forwarded-For': 'synthetic', 'X-Real-IP': 'synthetic',
@@ -59,9 +70,14 @@ test('selected IPv4 listener relays HTTP only to the existing loopback applicati
   assert.equal(relayed.peer, '127.0.0.1');
   assert.equal(relayed.headers['x-forwarded-for'], '127.0.0.1');
   assert.equal(relayed.headers['x-forwarded-host'], `127.0.0.1:${proxy.address().port}`);
+  assert.equal(relayed.headers['x-lhv-native-lan'], '1');
   for (const name of ['forwarded', 'x-real-ip', 'x-discard']) assert.equal(relayed.headers[name], undefined);
 
   assert.equal((await send('/fixture', { Host: 'unrelated.invalid' })).status, 403);
   assert.equal((await send('//other.invalid/fixture')).status, 403);
+  assert.equal((await send('/setup')).status, 403);
+  assert.equal((await send('/api/setup')).status, 403);
+  config = { isConfigured: false };
+  assert.equal((await send('/fixture')).status, 403);
   assert.equal(requests, 1);
 });

@@ -335,7 +335,7 @@ $ownedPid = $null
 $started = $false
 $app = $null
 $previousEnv = @{}
-foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT','JITI_FS_CACHE','JITI_CACHE_DIR')) {
+foreach ($name in @('DATABASE_URL','JWT_SECRET','UPLOAD_DIR','COOKIE_SECURE','NODE_ENV','NEXT_TELEMETRY_DISABLED','HOSTNAME','PORT','JITI_FS_CACHE','JITI_CACHE_DIR','LHV_NATIVE_SETUP_LOCAL_ONLY')) {
     $previousEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process')
 }
 try {
@@ -365,6 +365,7 @@ try {
     $env:JITI_CACHE_DIR = Join-Path $DataDirectory 'jiti-cache'
     $env:HOSTNAME = '127.0.0.1'
     $env:PORT = "$AppPort"
+    $env:LHV_NATIVE_SETUP_LOCAL_ONLY = '1'
     Push-Location "$root/migration"
     try { Invoke-Checked $node @('scripts/migrate-safe.mjs') } finally { Pop-Location }
     if (Test-ServiceStop) { return }
