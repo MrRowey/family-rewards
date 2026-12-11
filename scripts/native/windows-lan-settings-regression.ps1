@@ -9,9 +9,13 @@ $lockPath = Join-Path $root 'lan-settings.lock'
 $address = '192.168.23.14'
 $networkCategory = 'Private'
 $assigned = $true
-$adapter = Get-NetAdapter | Where-Object Status -eq Up | Select-Object -First 1
-if (!$adapter) { throw 'An active fixture interface is required' }
-$interfaceAlias = $adapter.Name
+# A hosted runner may also have Up virtual adapters that Firewall cannot
+# scope by name. Use an IPv4-connected Windows profile for the rule fixture.
+$fixtureProfile = Get-NetConnectionProfile | Where-Object IPv4Connectivity -in @('Internet','LocalNetwork','Subnet') |
+    Sort-Object { if ($_.IPv4Connectivity -eq 'Internet') { 0 } else { 1 } } | Select-Object -First 1
+if (!$fixtureProfile -or !$fixtureProfile.InterfaceAlias) { throw 'An IPv4-connected fixture interface is required' }
+$interfaceAlias = [string]$fixtureProfile.InterfaceAlias
+Write-Host "Windows Firewall fixture interface: $interfaceAlias"
 $allowName = "$Name-LanPrivateAllow"
 $blockName = "$Name-LanNonPrivateBlock"
 
