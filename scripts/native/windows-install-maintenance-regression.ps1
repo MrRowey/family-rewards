@@ -91,11 +91,25 @@ $codeTransaction = Join-Path $programRecovery $id
 $dataTransaction = Join-Path $dataRecovery $id
 [void](New-Item -ItemType Directory -Path $codeTransaction)
 [void](New-Item -ItemType Directory -Path $dataTransaction)
-Set-Service -Name $Name -StartupType Disabled
-Stop-Service -Name $Name
-[IO.Directory]::Move($target,(Join-Path $codeTransaction 'old-bundle'))
-[IO.Directory]::Move($data,(Join-Path $dataTransaction 'old-data'))
 Set-Content -LiteralPath (Join-Path $programRecovery 'active') -Value $id -Encoding ascii -NoNewline
+$service = Get-CimInstance Win32_Service -Filter "Name='$Name'"
+$ownedHost = [Diagnostics.Process]::GetProcessById([int]$service.ProcessId)
+try {
+    [void]$ownedHost.Handle
+    Set-Service -Name $Name -StartupType Disabled
+    Stop-Service -Name $Name
+    if (!$ownedHost.WaitForExit(15000)) { throw 'Isolated service host still holds the program directory' }
+} finally { $ownedHost.Dispose() }
+function Move-FixtureRoot([string]$Source,[string]$Destination) {
+    for ($retry=0; ; $retry++) {
+        try { [IO.Directory]::Move($Source,$Destination); return } catch {
+            if ($retry -eq 20 -or !(Test-Path -LiteralPath $Source) -or (Test-Path -LiteralPath $Destination)) { throw }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
+Move-FixtureRoot $target (Join-Path $codeTransaction 'old-bundle')
+Move-FixtureRoot $data (Join-Path $dataTransaction 'old-data')
 Invoke-Maintenance $installExe '--recover-unsigned' 0
 Assert-Family
 if (Test-Path -LiteralPath (Join-Path $programRecovery 'active')) { throw 'Explicit recovery left an active transaction' }

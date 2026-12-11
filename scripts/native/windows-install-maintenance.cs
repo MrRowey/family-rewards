@@ -283,9 +283,22 @@ internal static partial class NativeInstall
         if (Exists(installed))
         {
             PlainParents(installed);
-            Directory.Move(installed, rejected);
+            MoveMaintenanceDirectory(installed, rejected);
         }
-        Directory.Move(original, installed);
+        MoveMaintenanceDirectory(original, installed);
+    }
+
+    private static void MoveMaintenanceDirectory(string source, string destination)
+    {
+        // SCM may report Stopped while the last service executable handle is
+        // closing. Retry a bounded rename without overwriting either tree.
+        for (int attempt = 0; ; attempt++)
+        {
+            try { Directory.Move(source, destination); return; }
+            catch (UnauthorizedAccessException) { if (attempt == 20 || Exists(destination)) throw; }
+            catch (IOException) { if (attempt == 20 || Exists(destination)) throw; }
+            Thread.Sleep(250);
+        }
     }
 
     private static void RecoverMaintenance(string name, string target, string data, string codeRoot, string dataRoot, string active)
@@ -353,7 +366,7 @@ internal static partial class NativeInstall
         {
             PlainParents(target);
             VerifyPlainProgramTree(target);
-            Directory.Move(target, removed);
+            MoveMaintenanceDirectory(target, removed);
         }
         if (Exists(removed))
         {
@@ -412,11 +425,11 @@ internal static partial class NativeInstall
             Report(4);
             StopForMaintenance(name);
             string parkedData = Path.Combine(privateTransaction, "old-data");
-            Directory.Move(data, parkedData);
+            MoveMaintenanceDirectory(data, parkedData);
             CloneParkedData(parkedData, data, sid);
             Report(5);
-            Directory.Move(target, Path.Combine(transaction, "old-bundle"));
-            Directory.Move(stage, target);
+            MoveMaintenanceDirectory(target, Path.Combine(transaction, "old-bundle"));
+            MoveMaintenanceDirectory(stage, target);
             ServiceStartup(name, "demand");
             Report(6);
             StartHealthy(name, InstallBuild.CiFixture ? 45 : 240, Path.Combine(data, "service.log"));
