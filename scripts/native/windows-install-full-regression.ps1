@@ -135,6 +135,7 @@ try {
     & (Join-Path $PSScriptRoot 'windows-lan-consolidated-regression.ps1') -Name $name
     if ((Read-OnboardedFamily) -ne $before) { throw 'LAN regression changed family identifiers' }
     Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
+    & (Join-Path $PSScriptRoot 'windows-install-maintenance-regression.ps1') -Name $name -Bundle $Bundle -Candidate $out -Pin $pin -ReadFamily { Read-OnboardedFamily }
 } finally {
     if (Get-Service $name -ErrorAction SilentlyContinue) {
         try {

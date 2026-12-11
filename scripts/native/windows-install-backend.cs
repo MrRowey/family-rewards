@@ -13,7 +13,7 @@ using System.Net;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 
-internal static class NativeInstall
+internal static partial class NativeInstall
 {
     private static readonly SecurityIdentifier Admin = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier SystemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
@@ -148,12 +148,32 @@ internal static class NativeInstall
         if (a.AvailableFreeSpace < (same ? 5 : 3) * gib || b.AvailableFreeSpace < 2 * gib)
             throw new IOException("Insufficient installation storage");
     }
-    private static void StartHealthy(string name)
+    private static bool FreshLauncherHealth(string log, long offset)
     {
+        if (!Exists(log)) return false;
+        if ((File.GetAttributes(log) & FileAttributes.ReparsePoint) != 0) throw new IOException("Unsafe service log path");
+        using (var stream = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            if (stream.Length <= offset) return false;
+            stream.Position = offset;
+            using (var reader = new StreamReader(stream))
+            {
+                string expected = "Healthy at http://127.0.0.1:" + InstallBuild.AppPort;
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                    if (line.EndsWith(expected, StringComparison.Ordinal)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void StartHealthy(string name, int timeoutSeconds = 240, string ownedServiceLog = null)
+    {
+        long offset = ownedServiceLog != null && Exists(ownedServiceLog) ? new FileInfo(ownedServiceLog).Length : 0;
         using (var service = new ServiceController(name))
         {
-            service.Start();
-            var deadline = DateTime.UtcNow.AddMinutes(4);
+            if (service.Status == ServiceControllerStatus.Stopped) service.Start();
+            var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
             while (DateTime.UtcNow < deadline)
             {
                 service.Refresh();
@@ -167,7 +187,8 @@ internal static class NativeInstall
                         request.Timeout = 2000;
                         request.ReadWriteTimeout = 2000;
                         using (var response = (HttpWebResponse)request.GetResponse())
-                            if (response.StatusCode == HttpStatusCode.OK) return;
+                            if (response.StatusCode == HttpStatusCode.OK &&
+                                (ownedServiceLog == null || FreshLauncherHealth(ownedServiceLog, offset))) return;
                     }
                     catch (WebException) { }
                 }
@@ -212,7 +233,7 @@ internal static class NativeInstall
         currentStage = 1;
         try
         {
-            if (args.Length != 1 || args[0] != "--install-unsigned") return 2;
+            if (args.Length != 1 || (args[0] != "--install-unsigned" && !IsMaintenanceCommand(args[0]))) return 2;
             Report(1);
             if (!Elevated()) throw new IOException("Administrator approval required");
             // The CI build has a compile-time fixture name and ports. A release
@@ -221,7 +242,7 @@ internal static class NativeInstall
             string program = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             string common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             PlainParents(program); PlainParents(common);
-            Revalidate(program, common);
+            if (args[0] == "--install-unsigned" || args[0] == "--upgrade-unsigned") Revalidate(program, common);
             // Protected lock under Program Files serializes elevated installs
             // across sessions. Keep file after exit; never delete a live lock.
             string lockPath = Path.Combine(program, name + ".install.lock");
@@ -231,6 +252,7 @@ internal static class NativeInstall
             {
             OpenJournal(program, name);
             Report(2);
+            if (IsMaintenanceCommand(args[0])) return Maintain(args[0], program, common, name);
             string target = Path.Combine(program, name), data = Path.Combine(common, name);
             Fresh(name, target, data);
             foreach (var listener in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
