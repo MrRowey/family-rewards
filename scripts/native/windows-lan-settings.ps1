@@ -1,4 +1,4 @@
-# Internal administrator-only LAN preference. This increment does not enable networking.
+# Internal administrator-only LAN preference and Windows Firewall management.
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][ValidateSet('Status','Enable','Disable')][string]$Action,
       [string]$Address,
@@ -33,7 +33,11 @@ function Assert-Protected([string]$Path,[bool]$Directory) {
 # The installation root is administrator-controlled; do not store policy in writable family data.
 Assert-Protected $root $true
 $policy = Join-Path $root 'lan-policy.ps1'
+$firewall = Join-Path $root 'lan-firewall.ps1'
+Assert-Protected $policy $false
+Assert-Protected $firewall $false
 . $policy
+. $firewall
 $file = Join-Path $root 'lan-settings.json'
 $lockPath = Join-Path $root 'lan-settings.lock'
 # Reject links before opening any existing leaf, under the protected root.
@@ -80,6 +84,7 @@ try {
         $next.InterfaceIndex = [int]$ip.InterfaceIndex
     }
     $tmp = Join-Path $root ('lan-settings-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $firewallUpdated = $false
     try {
         $stream = [IO.File]::Open($tmp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
         try {
@@ -90,9 +95,19 @@ try {
         & icacls.exe $tmp /setowner '*S-1-5-32-544' | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Cannot secure LAN settings owner' }
         Assert-Protected $tmp $false
+        if ($Action -eq 'Enable') {
+            $program = Join-Path $root 'runtime\node.exe'
+            Assert-Protected $program $false
+            Set-LhvLanFirewall $Name $scope $ip.InterfaceAlias $program $appPort
+            $firewallUpdated = $true
+        }
         if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,[NullString]::Value) } else { [IO.File]::Move($tmp,$file) }
+    } catch {
+        if ($firewallUpdated) { Remove-LhvLanFirewall $Name }
+        throw
     } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp } }
     Assert-Protected $file $false
+    if ($Action -eq 'Disable') { Remove-LhvLanFirewall $Name }
     $result = [pscustomobject]$next
     $result | Add-Member -NotePropertyName Effective -NotePropertyValue $false
     $result

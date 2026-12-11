@@ -117,9 +117,17 @@ try {
     Write-Host 'PASS: actual native bundle compiled, hash-bound, installed, healthy and restarted'
 } finally {
     if (Get-Service $name -ErrorAction SilentlyContinue) {
-        Stop-Service -Name $name
-        & sc.exe delete $name
-        if ($LASTEXITCODE -ne 0) { throw 'Fixture deletion failed' }
+        try {
+            $lanFirewall = Join-Path $target 'lan-firewall.ps1'
+            if (Test-Path -LiteralPath $lanFirewall) {
+                . $lanFirewall
+                Remove-LhvLanFirewall $name
+            }
+        } finally {
+            Stop-Service -Name $name
+            & sc.exe delete $name
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture deletion failed' }
+        }
     }
     # Keep disposable data and installation for diagnosis; hosted runner expires.
 }

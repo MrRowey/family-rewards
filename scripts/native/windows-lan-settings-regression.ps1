@@ -9,11 +9,16 @@ $lockPath = Join-Path $root 'lan-settings.lock'
 $address = '192.168.23.14'
 $networkCategory = 'Private'
 $assigned = $true
+$adapter = Get-NetAdapter | Where-Object Status -eq Up | Select-Object -First 1
+if (!$adapter) { throw 'An active fixture interface is required' }
+$interfaceAlias = $adapter.Name
+$allowName = "$Name-LanPrivateAllow"
+$blockName = "$Name-LanNonPrivateBlock"
 
 function Get-NetIPAddress([string]$AddressFamily,[string]$IPAddress) {
     if ($AddressFamily -ne 'IPv4') { throw 'Unexpected address family lookup' }
     if ($assigned -and $IPAddress -eq $address) {
-        [pscustomobject]@{ AddressState='Preferred'; SkipAsSource=$false; InterfaceIndex=42; PrefixLength=24 }
+        [pscustomobject]@{ AddressState='Preferred'; SkipAsSource=$false; InterfaceIndex=42; PrefixLength=24; InterfaceAlias=$interfaceAlias }
     }
 }
 function Get-NetConnectionProfile([int]$InterfaceIndex) {
@@ -45,8 +50,14 @@ function Assert-Loopback {
         }
     }
 }
+function Assert-NoFixtureFirewallRules {
+    if (Get-NetFirewallRule -PolicyStore PersistentStore | Where-Object Name -in @($allowName,$blockName)) {
+        throw 'Unexpected Windows Firewall rules for disabled fixture'
+    }
+}
 
 if ((Test-Path -LiteralPath $file) -or (Test-Path -LiteralPath $lockPath)) { throw 'Fresh installer created LAN settings state' }
+Assert-NoFixtureFirewallRules
 Assert-State (& $settings -Name $Name -Action Status) $false
 Assert-Refused { & $settings -Name $Name -Action Enable -Address $address } 'acknowledgement and address required'
 Assert-Refused { & $settings -Name $Name -Action Enable -AcknowledgePrivateHttp } 'acknowledgement and address required'
@@ -58,6 +69,26 @@ Write-Host 'PASS: installed LAN preference defaults to disabled and requires exp
 
 Assert-State (& $settings -Name $Name -Action Enable -Address $address -AcknowledgePrivateHttp) $true
 Assert-State (& $settings -Name $Name -Action Status) $true
+$installedAllow = Get-NetFirewallRule -PolicyStore ActiveStore -Name $allowName
+$installedBlock = Get-NetFirewallRule -PolicyStore ActiveStore -Name $blockName
+if ($installedAllow.Profile -ne 'Private' -or $installedAllow.Action -ne 'Allow' -or
+    $installedBlock.Profile -notin @('Domain, Public','Domain,Public','Public, Domain','Public,Domain') -or $installedBlock.Action -ne 'Block') {
+    throw 'Installed firewall profile or action differs from the fixture policy'
+}
+foreach ($rule in @($installedAllow,$installedBlock)) {
+    $installedPorts = $rule | Get-NetFirewallPortFilter
+    $installedAddresses = $rule | Get-NetFirewallAddressFilter
+    $installedProgram = $rule | Get-NetFirewallApplicationFilter
+    $installedInterface = $rule | Get-NetFirewallInterfaceFilter
+    if ($rule.Direction -ne 'Inbound' -or $rule.EdgeTraversalPolicy -ne 'Block' -or
+        ($installedPorts.LocalPort -join ',') -ne '33317' -or $installedPorts.Protocol -notin @('TCP','6') -or
+        ($installedAddresses.LocalAddress -join ',') -notin @($address,"$address/32","$address/255.255.255.255") -or
+        ($installedAddresses.RemoteAddress -join ',') -notin @('192.168.23.0/24','192.168.23.0/255.255.255.0') -or
+        $installedProgram.Program -ne (Join-Path $root 'runtime\node.exe') -or ($installedInterface.InterfaceAlias -join ',') -ne $interfaceAlias) {
+        throw 'Installed firewall filters differ from the fixture policy'
+    }
+}
+Write-Host 'PASS: opt-in installs scoped Private allow and Public and Domain block rules with interface, address, subnet, program and app port filters'
 Assert-Loopback
 $enabledHash = (Get-FileHash -LiteralPath $file).Hash
 foreach ($networkCategory in @('Public','DomainAuthenticated')) {
@@ -105,6 +136,18 @@ for ($transition=0; $transition -lt 2; $transition++) {
 }
 Assert-State (& $settings -Name $Name -Action Disable) $false
 Assert-State (& $settings -Name $Name -Action Status) $false
+Assert-NoFixtureFirewallRules
+Write-Host 'PASS: disable removes both scoped firewall rules and a fresh installation creates neither'
+$foreignGroup = "$Name collision test"
+New-NetFirewallRule -PolicyStore PersistentStore -Name $allowName -DisplayName "$Name disabled collision fixture" -Group $foreignGroup -Enabled False -Direction Inbound -Action Block -Profile Private -Protocol TCP -LocalPort 33317 -LocalAddress $address -RemoteAddress '192.168.23.0/24' -InterfaceAlias $interfaceAlias | Out-Null
+try {
+    Assert-Refused { & $settings -Name $Name -Action Enable -Address $address -AcknowledgePrivateHttp } 'rule name is already in use'
+    $foreign = Get-NetFirewallRule -PolicyStore PersistentStore -Name $allowName
+    if ($foreign.Group -cne $foreignGroup -or $foreign.Enabled -ne 'False') { throw 'Unrelated fixture rule changed' }
+    Assert-State (& $settings -Name $Name -Action Status) $false
+} finally { Remove-NetFirewallRule -PolicyStore PersistentStore -Name $allowName }
+Assert-NoFixtureFirewallRules
+Write-Host 'PASS: a colliding foreign firewall rule is preserved and opt-in stays disabled'
 if (Get-ChildItem -LiteralPath $root -Filter 'lan-settings-*.tmp') { throw 'Temporary LAN settings remained after update' }
 Assert-Loopback
 Write-Host 'PASS: installed LAN preference persists repeated enable and disable transitions while app and database stay on loopback'
